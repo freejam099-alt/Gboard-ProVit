@@ -34,7 +34,11 @@ final class GboardProUnitTests: XCTestCase {
         let glassLightBgs = Set(KeyboardThemeOption.allCases.map {
             GboardPalette.resolve(style: .liquidGlass, theme: $0, isDark: false, isAmoled: false).keyboardBackgroundHex
         })
+        let glassLightOrbs = Set(KeyboardThemeOption.allCases.map {
+            GboardPalette.resolve(style: .liquidGlass, theme: $0, isDark: false, isAmoled: false).orbBodyMidHex
+        })
         XCTAssertEqual(glassLightBgs.count, KeyboardThemeOption.allCases.count)
+        XCTAssertEqual(glassLightOrbs.count, KeyboardThemeOption.allCases.count)
     }
 
     func testStripEmojisRemovesAllEmojiCharactersFromBetaBullets() {
