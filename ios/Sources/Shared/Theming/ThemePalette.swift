@@ -240,12 +240,12 @@ public struct GboardPalette: Equatable {
                 isDark: isDark,
                 isAmoled: false,
                 isLiquidGlass: glass,
-                orbBodyTopHex: isDark ? 0x2D3559 : 0xFFFFFF,
-                orbBodyMidHex: isDark ? 0x12172A : 0xE5EAF9,
-                orbBodyBotHex: isDark ? 0x252D4D : 0xF7F8FD,
-                keyBackgroundHex: isDark ? 0x212742 : 0xFFFFFF,
+                orbBodyTopHex: isDark ? 0x313A63 : 0xFFFFFF,
+                orbBodyMidHex: isDark ? 0x13182E : 0xDDE5FA,
+                orbBodyBotHex: isDark ? 0x273054 : 0xF5F7FE,
+                keyBackgroundHex: isDark ? 0x212742 : (glass ? 0xF7F9FF : 0xFFFFFF),
                 keyFunctionHex: isDark ? 0x2B3359 : 0xDCE3F7,
-                keyboardBackgroundHex: isDark ? 0x101322 : 0xEDF0FA
+                keyboardBackgroundHex: isDark ? 0x101322 : 0xE7ECFA
             )
 
         case .systemDefault:
