@@ -25,14 +25,13 @@ targets:
     sources:
       - path: Sources/Shared
       - path: Sources/App
-    entitlements:
-      path: Config/App.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.smartworldarafath.gboardpro
         PRODUCT_NAME: GboardProApp
         PRODUCT_MODULE_NAME: GboardProApp
         INFOPLIST_FILE: Config/App-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/App.entitlements
         GENERATE_INFOPLIST_FILE: NO
     dependencies:
       - target: GboardProKeyboard
