@@ -91,8 +91,8 @@ public struct WaterDropOrbIcon: View {
                     .strokeBorder(
                         LinearGradient(
                             colors: palette.isDark || palette.isAmoled
-                                ? [Color.white.opacity(palette.isAmoled ? 0.76 : 0.82), Color.white.opacity(0.14), palette.accent.opacity(0.65)]
-                                : [Color.white, Color(hex: 0x8690B8, alpha: 0.22), Color.white.opacity(0.95)],
+                                ? [Color.white.opacity(palette.isAmoled ? 0.76 : 0.82), Color.white.opacity(0.14), palette.accent.opacity(0.68)]
+                                : [Color.white, palette.surfaceStroke, Color.white.opacity(0.95)],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
