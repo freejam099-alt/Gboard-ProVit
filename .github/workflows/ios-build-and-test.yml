@@ -56,12 +56,25 @@ jobs:
       - name: Run Unit & UI Tests on Virtual iPhone
         working-directory: ios
         run: |
-          xcodebuild test \
+          xcrun simctl boot "${{ steps.sims.outputs.iphone_id }}" || true
+          xcrun simctl bootstatus "${{ steps.sims.outputs.iphone_id }}" -b
+          xcodebuild build-for-testing \
             -project GboardProiOS.xcodeproj \
             -scheme GboardProApp \
             -destination "platform=iOS Simulator,id=${{ steps.sims.outputs.iphone_id }}" \
+            -derivedDataPath ../build_sim \
+            CODE_SIGN_IDENTITY="-"
+          plutil -p ../build_sim/Build/Products/Debug-iphonesimulator/GboardProApp.app/PlugIns/GboardProKeyboard.appex/Info.plist || true
+          xcrun simctl install "${{ steps.sims.outputs.iphone_id }}" ../build_sim/Build/Products/Debug-iphonesimulator/GboardProApp.app || true
+          xcodebuild test-without-building \
+            -project GboardProiOS.xcodeproj \
+            -scheme GboardProApp \
+            -destination "platform=iOS Simulator,id=${{ steps.sims.outputs.iphone_id }}" \
+            -destination-timeout 120 \
+            -derivedDataPath ../build_sim \
             -resultBundlePath ../output/GboardPro_iPhone_Tests.xcresult \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGN_IDENTITY="-"
+          xcrun simctl shutdown "${{ steps.sims.outputs.iphone_id }}" || true
 
       - name: Build & UI Test on Virtual iPad
         working-directory: ios
