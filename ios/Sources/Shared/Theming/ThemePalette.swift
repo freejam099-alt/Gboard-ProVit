@@ -181,9 +181,9 @@ public struct GboardPalette: Equatable {
 
         case .sunsetPeach:
             return GboardPalette(
-                windowBackground: Color(hex: isDark ? 0x1C1310 : 0xFDE8E7),
-                surface: Color(hex: isDark ? 0x281C17 : 0xFFFFFF),
-                surfaceAlt: Color(hex: isDark ? 0x372720 : 0xFD987C),
+                windowBackground: Color(hex: isDark ? 0x1C1310 : 0xFCE5DF),
+                surface: glass ? Color(hex: isDark ? 0x281C17 : 0xFFF5F2) : Color(hex: isDark ? 0x281C17 : 0xFFFFFF),
+                surfaceAlt: Color(hex: isDark ? 0x372720 : 0xFCD2C4),
                 surfaceStroke: glass ? Color(hex: isDark ? 0xFF8A65 : 0xD35A2D, alpha: isDark ? 0.28 : 0.20) : m3Stroke,
                 textPrimary: Color(hex: isDark ? 0xFBE9E7 : 0x2D1610),
                 textSecondary: Color(hex: isDark ? 0xFFCCBC : 0x6E443A),
