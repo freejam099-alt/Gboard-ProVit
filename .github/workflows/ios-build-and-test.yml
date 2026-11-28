@@ -79,12 +79,17 @@ jobs:
       - name: Build & UI Test on Virtual iPad
         working-directory: ios
         run: |
-          xcodebuild test \
+          xcrun simctl boot "${{ steps.sims.outputs.ipad_id }}" || true
+          xcrun simctl bootstatus "${{ steps.sims.outputs.ipad_id }}" -b
+          xcodebuild test-without-building \
             -project GboardProiOS.xcodeproj \
             -scheme GboardProApp \
             -destination "platform=iOS Simulator,id=${{ steps.sims.outputs.ipad_id }}" \
+            -destination-timeout 120 \
+            -derivedDataPath ../build_sim \
             -resultBundlePath ../output/GboardPro_iPad_Tests.xcresult \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGN_IDENTITY="-"
+          xcrun simctl shutdown "${{ steps.sims.outputs.ipad_id }}" || true
 
       - name: Package Unsigned Universal IPA (iPhone + iPad)
         working-directory: ios
