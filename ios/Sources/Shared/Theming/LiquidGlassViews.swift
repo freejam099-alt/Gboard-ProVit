@@ -77,10 +77,10 @@ public struct WaterDropOrbIcon: View {
                         )
                     } else {
                         RadialGradient(
-                            colors: [Color.white.opacity(0.55), Color.clear],
+                            colors: [Color.white.opacity(0.65), palette.accent.opacity(0.18), Color.clear],
                             center: UnitPoint(x: 0.60, y: 0.77),
                             startRadius: 0,
-                            endRadius: size * 0.32
+                            endRadius: size * 0.34
                         )
                     }
                 }
