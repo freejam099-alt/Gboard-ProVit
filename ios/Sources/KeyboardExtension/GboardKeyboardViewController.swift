@@ -722,10 +722,10 @@ final class GboardKeyboardViewController: UIInputViewController {
     }
 
     private func openHostSettings() {
+        guard let url = URL(string: "gboardpro://settings") else { return }
         var responder: UIResponder? = self
         while let current = responder {
-            if let app = current as? UIApplication,
-               let url = URL(string: "gboardpro://settings") {
+            if let app = current as? UIApplication {
                 app.open(url, options: [:], completionHandler: nil)
                 return
             }
