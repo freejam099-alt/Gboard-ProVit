@@ -51,6 +51,7 @@ jobs:
           echo "Selected iPad: $IPAD_NAME ($IPAD_ID)"
           echo "iphone_id=$IPHONE_ID" >> $GITHUB_OUTPUT
           echo "ipad_id=$IPAD_ID" >> $GITHUB_OUTPUT
+          xcodebuild -showdestinations -project GboardProiOS.xcodeproj -scheme GboardProApp || true
 
       - name: Run Unit & UI Tests on Virtual iPhone
         working-directory: ios
