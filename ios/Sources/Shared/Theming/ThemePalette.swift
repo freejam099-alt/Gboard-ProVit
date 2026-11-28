@@ -227,9 +227,9 @@ public struct GboardPalette: Equatable {
 
         case .ocean:
             return GboardPalette(
-                windowBackground: Color(hex: isDark ? 0x101322 : 0xF6F8FE),
-                surface: Color(hex: isDark ? 0x191D32 : 0xFFFFFF),
-                surfaceAlt: Color(hex: isDark ? 0x232845 : 0xE0E7FA),
+                windowBackground: Color(hex: isDark ? 0x101322 : 0xEFF3FD),
+                surface: glass ? Color(hex: isDark ? 0x191D32 : 0xF4F7FE) : Color(hex: isDark ? 0x191D32 : 0xFFFFFF),
+                surfaceAlt: Color(hex: isDark ? 0x232845 : 0xDCE5FA),
                 surfaceStroke: glass ? Color(hex: isDark ? 0x9FA8DA : 0x3949AB, alpha: isDark ? 0.28 : 0.16) : m3Stroke,
                 textPrimary: Color(hex: isDark ? 0xE8EAF6 : 0x12182E),
                 textSecondary: Color(hex: isDark ? 0xC5CAE9 : 0x3F4A6A),
