@@ -204,9 +204,9 @@ public struct GboardPalette: Equatable {
 
         case .freshMint:
             return GboardPalette(
-                windowBackground: Color(hex: isDark ? 0x0E1815 : 0xEFF5F5),
-                surface: Color(hex: isDark ? 0x162520 : 0xFFFFFF),
-                surfaceAlt: Color(hex: isDark ? 0x20342E : 0xD4FAEF),
+                windowBackground: Color(hex: isDark ? 0x0E1815 : 0xEAF5F3),
+                surface: glass ? Color(hex: isDark ? 0x162520 : 0xF4FCFA) : Color(hex: isDark ? 0x162520 : 0xFFFFFF),
+                surfaceAlt: Color(hex: isDark ? 0x20342E : 0xCCF5EA),
                 surfaceStroke: glass ? Color(hex: isDark ? 0x80CBC4 : 0x046665, alpha: isDark ? 0.28 : 0.20) : m3Stroke,
                 textPrimary: Color(hex: isDark ? 0xE0F2F1 : 0x0E1F1E),
                 textSecondary: Color(hex: isDark ? 0xB2DFDB : 0x3F5C5A),
