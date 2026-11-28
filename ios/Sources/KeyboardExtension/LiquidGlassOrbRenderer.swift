@@ -84,7 +84,13 @@ final class LiquidGlassKeyButton: UIButton {
                 UIColor(palette.accent).cgColor
             ]
         case .functionKey, .orbButton:
-            if palette.isAmoled {
+            if orbRole == .orbButton {
+                colors = [
+                    UIColor(hex: palette.orbBodyTopHex).cgColor,
+                    UIColor(hex: palette.orbBodyMidHex).cgColor,
+                    UIColor(hex: palette.orbBodyBotHex).cgColor
+                ]
+            } else if palette.isAmoled {
                 colors = [UIColor(hex: 0x263046).cgColor, UIColor(hex: 0x06080E).cgColor, UIColor(hex: 0x1B2336).cgColor]
             } else if palette.isDark {
                 colors = [UIColor(hex: 0x454E69).cgColor, UIColor(hex: 0x1F2538).cgColor, UIColor(hex: 0x333B54).cgColor]
