@@ -194,12 +194,12 @@ public struct GboardPalette: Equatable {
                 isDark: isDark,
                 isAmoled: false,
                 isLiquidGlass: glass,
-                orbBodyTopHex: isDark ? 0x483128 : 0xFFFFFF,
-                orbBodyMidHex: isDark ? 0x1E1410 : 0xFDE4DC,
-                orbBodyBotHex: isDark ? 0x3A2720 : 0xFFF7F4,
-                keyBackgroundHex: isDark ? 0x2F211C : 0xFFFFFF,
+                orbBodyTopHex: isDark ? 0x4F342A : 0xFFFFFF,
+                orbBodyMidHex: isDark ? 0x201511 : 0xFCDAD0,
+                orbBodyBotHex: isDark ? 0x3E2820 : 0xFFF4F0,
+                keyBackgroundHex: isDark ? 0x31221C : (glass ? 0xFFF7F4 : 0xFFFFFF),
                 keyFunctionHex: isDark ? 0x462E24 : 0xFBD2C6,
-                keyboardBackgroundHex: isDark ? 0x1C1310 : 0xFAE2DD
+                keyboardBackgroundHex: isDark ? 0x1C1310 : 0xF9DDD5
             )
 
         case .freshMint:
