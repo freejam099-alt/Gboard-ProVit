@@ -141,6 +141,6 @@ final class LiquidGlassKeyButton: UIButton {
         rimColor.setStroke()
         path.lineWidth = 1.15
         path.stroke()
-        ctx.restore()
+        ctx.restoreGState()
     }
 }
