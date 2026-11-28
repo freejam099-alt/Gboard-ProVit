@@ -101,7 +101,7 @@ public struct WaterDropOrbIcon: View {
 
                 Image(systemName: systemName)
                     .font(.system(size: size * 0.42, weight: .semibold))
-                    .foregroundColor(palette.isDark ? Color(hex: 0xF2F5FF) : Color(hex: 0x1A2033))
+                    .foregroundColor(palette.isDark ? Color(hex: 0xF2F5FF) : palette.textPrimary)
             }
             .frame(width: size, height: size)
         } else {
