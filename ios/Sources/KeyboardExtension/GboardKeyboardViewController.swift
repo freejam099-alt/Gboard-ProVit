@@ -723,6 +723,20 @@ final class GboardKeyboardViewController: UIInputViewController {
 
     private func openHostSettings() {
         guard let url = URL(string: "gboardpro://settings") else { return }
-        extensionContext?.open(url) { _ in }
+        extensionContext?.open(url) { [weak self] success in
+            if !success {
+                DispatchQueue.main.async {
+                    var responder: UIResponder? = self
+                    let selector = NSSelectorFromString("openURL:")
+                    while let current = responder {
+                        if current.responds(to: selector) {
+                            _ = current.perform(selector, with: url)
+                            return
+                        }
+                        responder = current.next
+                    }
+                }
+            }
+        }
     }
 }
