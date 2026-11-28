@@ -92,10 +92,11 @@ final class LiquidGlassKeyButton: UIButton {
                 ]
             } else if palette.isAmoled {
                 colors = [UIColor(hex: 0x263046).cgColor, UIColor(hex: 0x06080E).cgColor, UIColor(hex: 0x1B2336).cgColor]
-            } else if palette.isDark {
-                colors = [UIColor(hex: 0x454E69).cgColor, UIColor(hex: 0x1F2538).cgColor, UIColor(hex: 0x333B54).cgColor]
             } else {
-                colors = [UIColor(hex: 0xD2D6E6).cgColor, UIColor(hex: 0xC2C7DC).cgColor, UIColor(hex: 0xE6E9F5).cgColor]
+                let topFn = UIColor(hex: palette.keyFunctionHex)
+                let midFn = UIColor(hex: palette.orbBodyMidHex)
+                let botFn = UIColor(hex: palette.keyFunctionHex)
+                colors = [topFn.cgColor, midFn.cgColor, botFn.cgColor]
             }
         case .normal:
             if palette.isAmoled {
