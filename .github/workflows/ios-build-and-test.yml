@@ -108,6 +108,7 @@ jobs:
           cd ../output && zip -r Gboard_Pro_iOS_Unsigned.ipa Payload && rm -rf Payload
 
       - name: Upload Unsigned IPA & Virtual Device Test Results
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: gboard-pro-ios-build-and-tests
