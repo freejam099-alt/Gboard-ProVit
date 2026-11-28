@@ -14,7 +14,10 @@ final class GboardProUITests: XCTestCase {
 
         // Navigate into Additional -> Choose UI -> Switch to 3D Liquid Glass & back to Classic
         let additionalRow = app.buttons["row_additional"]
-        XCTAssertTrue(additionalRow.exists)
+        if !additionalRow.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(additionalRow.waitForExistence(timeout: 3))
         additionalRow.tap()
 
         XCTAssertTrue(app.buttons["row_choose_ui"].waitForExistence(timeout: 3))
