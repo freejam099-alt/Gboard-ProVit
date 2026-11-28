@@ -217,12 +217,12 @@ public struct GboardPalette: Equatable {
                 isDark: isDark,
                 isAmoled: false,
                 isLiquidGlass: glass,
-                orbBodyTopHex: isDark ? 0x264138 : 0xFFFFFF,
-                orbBodyMidHex: isDark ? 0x0F1C18 : 0xDFF6EE,
-                orbBodyBotHex: isDark ? 0x1D352E : 0xF3FCFA,
-                keyBackgroundHex: isDark ? 0x1B2E28 : 0xFFFFFF,
+                orbBodyTopHex: isDark ? 0x29463D : 0xFFFFFF,
+                orbBodyMidHex: isDark ? 0x101E19 : 0xD4F5EB,
+                orbBodyBotHex: isDark ? 0x1F3830 : 0xF1FCF9,
+                keyBackgroundHex: isDark ? 0x1D302A : (glass ? 0xF6FDFB : 0xFFFFFF),
                 keyFunctionHex: isDark ? 0x234239 : 0xCCEFE5,
-                keyboardBackgroundHex: isDark ? 0x0E1815 : 0xE8F3F1
+                keyboardBackgroundHex: isDark ? 0x0E1815 : 0xE2F2EE
             )
 
         case .ocean:
