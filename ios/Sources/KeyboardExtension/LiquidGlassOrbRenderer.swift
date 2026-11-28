@@ -68,7 +68,7 @@ final class LiquidGlassKeyButton: UIButton {
             }
             effective.setFill()
             path.fill()
-            ctx.restore()
+            ctx.restoreGState()
             return
         }
 
