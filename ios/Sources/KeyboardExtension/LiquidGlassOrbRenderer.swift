@@ -131,7 +131,7 @@ final class LiquidGlassKeyButton: UIButton {
             UIColor(palette.accent).withAlphaComponent(0.28).setFill()
             ctx.fill(insetRect)
         }
-        ctx.restore()
+        ctx.restoreGState()
 
         // Fresnel Outer Specular Rim
         ctx.saveGState()
