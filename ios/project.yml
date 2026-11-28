@@ -32,7 +32,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.smartworldarafath.gboardpro
-        PRODUCT_NAME: "Gboard Pro"
+        PRODUCT_NAME: GboardProApp
         PRODUCT_MODULE_NAME: GboardProApp
         GENERATE_INFOPLIST_FILE: NO
     dependencies:
