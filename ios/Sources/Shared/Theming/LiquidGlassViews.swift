@@ -128,7 +128,7 @@ public struct GboardCardModifier: ViewModifier {
                                 LinearGradient(
                                     colors: palette.isDark
                                         ? [palette.surface.opacity(0.96), palette.surfaceAlt.opacity(0.92)]
-                                        : [Color.white.opacity(0.94), palette.surface.opacity(0.95)],
+                                        : [palette.surface.opacity(0.96), palette.surfaceAlt.opacity(0.58)],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
