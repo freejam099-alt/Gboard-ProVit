@@ -148,12 +148,12 @@ public struct GboardPalette: Equatable {
                 isDark: isDark,
                 isAmoled: false,
                 isLiquidGlass: glass,
-                orbBodyTopHex: isDark ? 0x3E3356 : 0xFFFFFF,
-                orbBodyMidHex: isDark ? 0x191326 : 0xEFE5FA,
-                orbBodyBotHex: isDark ? 0x31264A : 0xFAF6FE,
-                keyBackgroundHex: isDark ? 0x2C233A : 0xFFFFFF,
-                keyFunctionHex: isDark ? 0x3D2E54 : 0xE5D0F7,
-                keyboardBackgroundHex: isDark ? 0x181122 : 0xF3E6FA
+                orbBodyTopHex: isDark ? 0x453763 : 0xFFFFFF,
+                orbBodyMidHex: isDark ? 0x1B1429 : 0xE9D8FA,
+                orbBodyBotHex: isDark ? 0x352952 : 0xF7EFFD,
+                keyBackgroundHex: isDark ? 0x2D233D : (glass ? 0xFCF7FF : 0xFFFFFF),
+                keyFunctionHex: isDark ? 0x3F2F59 : 0xE5D0F7,
+                keyboardBackgroundHex: isDark ? 0x181122 : 0xF1E1FA
             )
 
         case .cottonCandy:
