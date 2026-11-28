@@ -230,7 +230,7 @@ public struct GboardPalette: Equatable {
                 windowBackground: Color(hex: isDark ? 0x101322 : 0xEFF3FD),
                 surface: glass ? Color(hex: isDark ? 0x191D32 : 0xF4F7FE) : Color(hex: isDark ? 0x191D32 : 0xFFFFFF),
                 surfaceAlt: Color(hex: isDark ? 0x232845 : 0xDCE5FA),
-                surfaceStroke: glass ? Color(hex: isDark ? 0x9FA8DA : 0x3949AB, alpha: isDark ? 0.28 : 0.16) : m3Stroke,
+                surfaceStroke: glass ? Color(hex: isDark ? 0x9FA8DA : 0x3949AB, alpha: isDark ? 0.34 : 0.24) : m3Stroke,
                 textPrimary: Color(hex: isDark ? 0xE8EAF6 : 0x12182E),
                 textSecondary: Color(hex: isDark ? 0xC5CAE9 : 0x3F4A6A),
                 accent: Color(hex: isDark ? 0x7986CB : 0x3949AB),
