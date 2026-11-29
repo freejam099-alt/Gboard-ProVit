@@ -34,7 +34,7 @@ struct VoiceTypingSettingsView: View {
                                 .foregroundColor(palette.textPrimary)
                             Text("Apple's iOS sandbox blocks direct microphone capture inside third-party keyboard extensions. Tap the glowing Mic Orb on the Gboard Pro keyboard to use AI Writing Tools inline or launch Gemini Rambler Mic and paste back in 1 tap.")
                                 .font(.system(size: 13))
-                                .foregroundColor(palette: palette.textSecondary)
+                                .foregroundColor(palette.textSecondary)
                         }
                         .padding(16)
                     }
