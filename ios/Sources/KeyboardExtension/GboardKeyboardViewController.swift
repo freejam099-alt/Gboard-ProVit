@@ -36,6 +36,11 @@ final class GboardKeyboardViewController: UIInputViewController {
     private var pasteVoiceChipButton: UIButton?
     private var letterButtons: [(button: LiquidGlassKeyButton, keyValue: String)] = []
     private var heightConstraint: NSLayoutConstraint?
+    private var toolbarHeightConstraint: NSLayoutConstraint?
+
+    private var useWidePadLayout: Bool {
+        traitCollection.userInterfaceIdiom == .pad && traitCollection.horizontalSizeClass != .compact
+    }
 
     private var shiftState: ShiftState = .lowercase
     private var drawerMode: DrawerMode = .letters
@@ -140,7 +145,9 @@ final class GboardKeyboardViewController: UIInputViewController {
 
         toolbarWrapper.layer.cornerRadius = 21
         toolbarWrapper.layer.masksToBounds = true
-        toolbarWrapper.heightAnchor.constraint(equalToConstant: 42).isActive = true
+        let tbHeight = toolbarWrapper.heightAnchor.constraint(equalToConstant: useWidePadLayout ? 48 : 42)
+        tbHeight.isActive = true
+        toolbarHeightConstraint = tbHeight
 
         topBarStack.axis = .horizontal
         topBarStack.alignment = .center
@@ -192,10 +199,13 @@ final class GboardKeyboardViewController: UIInputViewController {
     }
 
     private func updateHeightConstraint() {
-        let isPad = traitCollection.userInterfaceIdiom == .pad
-        let baseHeight: CGFloat = isPad ? 324 : 262
-        let rowExtra: CGFloat = (store.numberRowEnabled && drawerMode == .letters) ? (isPad ? 48 : 38) : 0
-        let barHeight: CGFloat = store.showSuggestionStrip ? 48 : 0
+        let widePad = useWidePadLayout
+        let baseHeight: CGFloat = widePad ? 316 : 254
+        let rowExtra: CGFloat = (store.numberRowEnabled && drawerMode == .letters) ? (widePad ? 54 : 40) : 0
+        let tbConstant: CGFloat = widePad ? 48 : 42
+        toolbarHeightConstraint?.constant = tbConstant
+        toolbarWrapper.layer.cornerRadius = tbConstant / 2.0
+        let barHeight: CGFloat = store.showSuggestionStrip ? (tbConstant + 7) : 0
         let total = (baseHeight + rowExtra) * CGFloat(store.keyboardHeightScale) + barHeight
 
         if let existing = heightConstraint {
@@ -295,10 +305,15 @@ final class GboardKeyboardViewController: UIInputViewController {
             topBarStack.addArrangedSubview(suggestionsHolder)
         }
 
-        let clipBtn = makeToolbarOrbButton(systemName: "doc.on.clipboard", palette: palette, role: .orbButton) { [weak self] in
+        let clipBtn = makeToolbarOrbButton(
+            systemName: drawerMode == .clipboard ? "keyboard" : "doc.on.clipboard",
+            palette: palette,
+            role: .orbButton
+        ) { [weak self] in
             guard let self else { return }
+            self.triggerHaptic()
             self.drawerMode = (self.drawerMode == .clipboard) ? .letters : .clipboard
-            self.applyDrawerVisibility()
+            self.rebuildAll()
         }
         let emojiBtn = makeToolbarOrbButton(
             systemName: drawerMode == .emoji ? "keyboard" : "face.smiling",
@@ -306,11 +321,12 @@ final class GboardKeyboardViewController: UIInputViewController {
             role: .orbButton
         ) { [weak self] in
             guard let self else { return }
+            self.triggerHaptic()
             self.drawerMode = (self.drawerMode == .emoji) ? .letters : .emoji
-            self.applyDrawerVisibility()
+            self.rebuildAll()
         }
         let ramblerMicBtn = makeToolbarOrbButton(
-            systemName: "mic.fill",
+            systemName: drawerMode == .rambler ? "keyboard" : "mic.fill",
             palette: palette,
             role: .accentAction
         ) { [weak self] in
@@ -335,10 +351,11 @@ final class GboardKeyboardViewController: UIInputViewController {
         btn.orbRole = role
         btn.isCircularOrb = true
         btn.tintColor = UIColor(role == .accentAction ? palette.ctaForeground : palette.textPrimary)
-        let config = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+        let config = UIImage.SymbolConfiguration(pointSize: useWidePadLayout ? 16.5 : 15, weight: .semibold)
         btn.setImage(UIImage(systemName: systemName, withConfiguration: config), for: .normal)
-        btn.widthAnchor.constraint(equalToConstant: 34).isActive = true
-        btn.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        let orbSize: CGFloat = useWidePadLayout ? 38 : 34
+        btn.widthAnchor.constraint(equalToConstant: orbSize).isActive = true
+        btn.heightAnchor.constraint(equalToConstant: orbSize).isActive = true
         btn.addAction(UIAction { _ in action() }, for: .touchUpInside)
         return btn
     }
@@ -347,7 +364,7 @@ final class GboardKeyboardViewController: UIInputViewController {
         keysContainer.arrangedSubviews.forEach { $0.removeFromSuperview() }
         letterButtons.removeAll()
 
-        let isPad = traitCollection.userInterfaceIdiom == .pad
+        let isPad = useWidePadLayout
         let lang = LanguageCatalog.item(for: store.activeLanguageCode)
         let showNumbers = store.numberRowEnabled && drawerMode == .letters
 
@@ -359,13 +376,13 @@ final class GboardKeyboardViewController: UIInputViewController {
         for (idx, rowKeys) in rows.enumerated() {
             let rowStack = UIStackView()
             rowStack.axis = .horizontal
-            rowStack.spacing = isPad ? 7 : 5
+            rowStack.spacing = isPad ? 8 : 5
             rowStack.distribution = .fill
 
             let isCenteredMiddleRow = (idx == 1 && rowKeys.count == 9 && drawerMode == .letters)
             if isCenteredMiddleRow {
                 let leftPad = UIView()
-                leftPad.widthAnchor.constraint(equalToConstant: isPad ? 22 : 13).isActive = true
+                leftPad.widthAnchor.constraint(equalToConstant: isPad ? 38 : 13).isActive = true
                 rowStack.addArrangedSubview(leftPad)
             }
 
@@ -375,7 +392,7 @@ final class GboardKeyboardViewController: UIInputViewController {
                     systemName: drawerMode == .symbols ? nil : shiftIconName(),
                     palette: palette,
                     role: .functionKey,
-                    widthMultiplier: isPad ? 1.5 : 1.35
+                    fixedWidth: isPad ? 104 : 48
                 ) { [weak self] in
                     self?.handleShiftOrSymbolToggle()
                 }
@@ -388,7 +405,7 @@ final class GboardKeyboardViewController: UIInputViewController {
 
             if isCenteredMiddleRow {
                 let rightPad = UIView()
-                rightPad.widthAnchor.constraint(equalToConstant: isPad ? 22 : 13).isActive = true
+                rightPad.widthAnchor.constraint(equalToConstant: isPad ? 38 : 13).isActive = true
                 rowStack.addArrangedSubview(rightPad)
             }
 
@@ -398,7 +415,7 @@ final class GboardKeyboardViewController: UIInputViewController {
                     systemName: "delete.left",
                     palette: palette,
                     role: .functionKey,
-                    widthMultiplier: isPad ? 1.5 : 1.35
+                    fixedWidth: isPad ? 104 : 48
                 ) { [weak self] in
                     self?.performBackspace()
                 }
@@ -420,11 +437,11 @@ final class GboardKeyboardViewController: UIInputViewController {
         isFirstLetterRow: Bool,
         langCode: String
     ) -> UIStackView {
-        let isPad = traitCollection.userInterfaceIdiom == .pad
+        let isPad = useWidePadLayout
         let stack = UIStackView()
         stack.axis = .horizontal
         stack.distribution = .fillEqually
-        stack.spacing = isPad ? 7 : 5
+        stack.spacing = isPad ? 8 : 5
         let showHints = isFirstLetterRow && !store.numberRowEnabled && langCode == "en-US" && chars.count == 10
 
         for (idx, ch) in chars.enumerated() {
@@ -450,7 +467,7 @@ final class GboardKeyboardViewController: UIInputViewController {
     private func makeBottomControlRow(lang: KeyboardLanguageItem, palette: GboardPalette, isPad: Bool) -> UIStackView {
         let row = UIStackView()
         row.axis = .horizontal
-        row.spacing = isPad ? 7 : 5
+        row.spacing = isPad ? 8 : 5
         row.distribution = .fill
 
         let symBtn = makeSpecialButton(
@@ -458,7 +475,7 @@ final class GboardKeyboardViewController: UIInputViewController {
             systemName: nil,
             palette: palette,
             role: .functionKey,
-            fixedWidth: isPad ? 62 : 48,
+            fixedWidth: isPad ? 104 : 50,
             isCapsulePill: true
         ) { [weak self] in
             guard let self else { return }
@@ -472,7 +489,7 @@ final class GboardKeyboardViewController: UIInputViewController {
             systemName: nil,
             palette: palette,
             role: .functionKey,
-            fixedWidth: isPad ? 42 : 32
+            fixedWidth: isPad ? 68 : 34
         ) { [weak self] in
             self?.commitCharacter(",")
         }
@@ -484,7 +501,7 @@ final class GboardKeyboardViewController: UIInputViewController {
                 systemName: "globe",
                 palette: palette,
                 role: .functionKey,
-                fixedWidth: isPad ? 46 : 36
+                fixedWidth: isPad ? 68 : 36
             ) { [weak self] in
                 self?.advanceToNextInputMode()
             }
@@ -497,7 +514,7 @@ final class GboardKeyboardViewController: UIInputViewController {
         spaceBtn.isCapsulePill = true
         spaceBtn.setTitle(lang.layoutLabel, for: .normal)
         spaceBtn.setTitleColor(UIColor(palette.textSecondary), for: .normal)
-        spaceBtn.titleLabel?.font = .systemFont(ofSize: 13.5, weight: .medium)
+        spaceBtn.titleLabel?.font = .systemFont(ofSize: isPad ? 15 : 13.5, weight: .medium)
         spaceBtn.addTarget(self, action: #selector(handleSpaceTap), for: .touchUpInside)
         let spaceLongPress = UILongPressGestureRecognizer(target: self, action: #selector(handleSpaceLongPress(_:)))
         spaceBtn.addGestureRecognizer(spaceLongPress)
@@ -510,7 +527,7 @@ final class GboardKeyboardViewController: UIInputViewController {
             systemName: nil,
             palette: palette,
             role: .functionKey,
-            fixedWidth: isPad ? 42 : 32
+            fixedWidth: isPad ? 68 : 34
         ) { [weak self] in
             self?.commitCharacter(".")
         }
@@ -521,7 +538,7 @@ final class GboardKeyboardViewController: UIInputViewController {
             systemName: "return",
             palette: palette,
             role: .accentAction,
-            fixedWidth: isPad ? 72 : 56,
+            fixedWidth: isPad ? 124 : 58,
             isCapsulePill: true
         ) { [weak self] in
             self?.commitCharacter("\n")
@@ -534,7 +551,7 @@ final class GboardKeyboardViewController: UIInputViewController {
                 systemName: "keyboard.chevron.compact.down",
                 palette: palette,
                 role: .functionKey,
-                fixedWidth: 48
+                fixedWidth: 68
             ) { [weak self] in
                 self?.dismissKeyboard()
             }
@@ -586,8 +603,7 @@ final class GboardKeyboardViewController: UIInputViewController {
             scroll.topAnchor.constraint(equalTo: emojiCollectionContainer.topAnchor),
             scroll.leadingAnchor.constraint(equalTo: emojiCollectionContainer.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: emojiCollectionContainer.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: emojiCollectionContainer.bottomAnchor),
-            scroll.heightAnchor.constraint(equalToConstant: 214)
+            scroll.bottomAnchor.constraint(equalTo: emojiCollectionContainer.bottomAnchor)
         ])
 
         let outer = UIStackView()
@@ -603,7 +619,7 @@ final class GboardKeyboardViewController: UIInputViewController {
             outer.widthAnchor.constraint(equalTo: scroll.widthAnchor, constant: -12)
         ])
 
-        let columns = traitCollection.userInterfaceIdiom == .pad ? 12 : 8
+        let columns = useWidePadLayout ? 12 : 8
         let emojis = LanguageCatalog.emojiGrid
         for start in stride(from: 0, to: emojis.count, by: columns) {
             let row = UIStackView()
@@ -614,7 +630,7 @@ final class GboardKeyboardViewController: UIInputViewController {
                 let emoji = emojis[idx]
                 let b = UIButton(type: .custom)
                 b.setTitle(emoji, for: .normal)
-                b.titleLabel?.font = .systemFont(ofSize: 26)
+                b.titleLabel?.font = .systemFont(ofSize: useWidePadLayout ? 28 : 26)
                 b.addAction(UIAction { [weak self] _ in
                     self?.commitCharacter(emoji)
                 }, for: .touchUpInside)
@@ -626,7 +642,7 @@ final class GboardKeyboardViewController: UIInputViewController {
 
     private func buildClipboardDrawer(palette: GboardPalette) {
         clipboardContainer.subviews.forEach { $0.removeFromSuperview() }
-        if hasFullAccess, let sysClip = UIPasteboard.general.string, !sysClip.isEmpty {
+        if drawerMode == .clipboard, hasFullAccess, let sysClip = UIPasteboard.general.string, !sysClip.isEmpty {
             store.saveClipboardEntry(sysClip)
         }
 
@@ -637,8 +653,7 @@ final class GboardKeyboardViewController: UIInputViewController {
             scroll.topAnchor.constraint(equalTo: clipboardContainer.topAnchor),
             scroll.leadingAnchor.constraint(equalTo: clipboardContainer.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: clipboardContainer.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: clipboardContainer.bottomAnchor),
-            scroll.heightAnchor.constraint(equalToConstant: 214)
+            scroll.bottomAnchor.constraint(equalTo: clipboardContainer.bottomAnchor)
         ])
 
         let list = UIStackView()
@@ -665,7 +680,7 @@ final class GboardKeyboardViewController: UIInputViewController {
             btn.addAction(UIAction { [weak self] _ in
                 self?.textDocumentProxy.insertText(item)
                 self?.drawerMode = .letters
-                self?.applyDrawerVisibility()
+                self?.rebuildAll()
             }, for: .touchUpInside)
             list.addArrangedSubview(btn)
         }
@@ -674,17 +689,27 @@ final class GboardKeyboardViewController: UIInputViewController {
     private func buildRamblerDrawer(palette: GboardPalette) {
         ramblerContainer.subviews.forEach { $0.removeFromSuperview() }
 
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        ramblerContainer.addSubview(scroll)
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: ramblerContainer.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: ramblerContainer.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: ramblerContainer.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: ramblerContainer.bottomAnchor)
+        ])
+
         let container = UIStackView()
         container.axis = .vertical
         container.spacing = 10
         container.translatesAutoresizingMaskIntoConstraints = false
-        ramblerContainer.addSubview(container)
+        scroll.addSubview(container)
         NSLayoutConstraint.activate([
-            container.topAnchor.constraint(equalTo: ramblerContainer.topAnchor, constant: 6),
-            container.leadingAnchor.constraint(equalTo: ramblerContainer.leadingAnchor, constant: 8),
-            container.trailingAnchor.constraint(equalTo: ramblerContainer.trailingAnchor, constant: -8),
-            container.bottomAnchor.constraint(equalTo: ramblerContainer.bottomAnchor, constant: -6),
-            container.heightAnchor.constraint(equalToConstant: 202)
+            container.topAnchor.constraint(equalTo: scroll.topAnchor, constant: 6),
+            container.leadingAnchor.constraint(equalTo: scroll.leadingAnchor, constant: 8),
+            container.trailingAnchor.constraint(equalTo: scroll.trailingAnchor, constant: -8),
+            container.bottomAnchor.constraint(equalTo: scroll.bottomAnchor, constant: -6),
+            container.widthAnchor.constraint(equalTo: scroll.widthAnchor, constant: -16)
         ])
 
         let headerLabel = UILabel()
@@ -1009,20 +1034,26 @@ final class GboardKeyboardViewController: UIInputViewController {
 
     private func openHostURL(_ urlString: String) {
         guard let url = URL(string: urlString) else { return }
-        extensionContext?.open(url) { [weak self] success in
-            if !success {
-                DispatchQueue.main.async {
-                    var responder: UIResponder? = self
-                    let selector = NSSelectorFromString("openURL:")
-                    while let current = responder {
-                        if current.responds(to: selector) {
-                            _ = current.perform(selector, with: url)
-                            return
-                        }
-                        responder = current.next
-                    }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let openOptionsSel = NSSelectorFromString("openURL:options:completionHandler:")
+            let legacySel = NSSelectorFromString("openURL:")
+            var responder: UIResponder? = self
+            while let current = responder {
+                if current.responds(to: openOptionsSel),
+                   let method = class_getInstanceMethod(type(of: current), openOptionsSel) {
+                    typealias OpenURLFn = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, AnyObject?) -> Void
+                    let imp = unsafeBitCast(method_getImplementation(method), to: OpenURLFn.self)
+                    imp(current, openOptionsSel, url as NSURL, [:] as NSDictionary, nil)
+                    return
                 }
+                if current.responds(to: legacySel) {
+                    _ = current.perform(legacySel, with: url)
+                    return
+                }
+                responder = current.next
             }
+            self.extensionContext?.open(url, completionHandler: nil)
         }
     }
 }

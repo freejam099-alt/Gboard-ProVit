@@ -71,6 +71,11 @@ final class RamblerSpeechRecognizer: ObservableObject {
 
             let inputNode = audioEngine.inputNode
             let recordingFormat = inputNode.outputFormat(forBus: 0)
+            guard recordingFormat.sampleRate > 0 && recordingFormat.channelCount > 0 else {
+                statusMessage = "Audio input format unavailable. Check microphone access and try again."
+                stop()
+                return
+            }
             inputNode.removeTap(onBus: 0)
             inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) { [weak self] buffer, _ in
                 request.append(buffer)
@@ -100,7 +105,12 @@ final class RamblerSpeechRecognizer: ObservableObject {
                         self.rawTranscript = spoken
                         self.cleanedTranscript = GeminiRamblerEngine.processVoiceTranscript(spoken)
                     }
-                    if error != nil || (result?.isFinal ?? false) {
+                    if let error {
+                        if self.cleanedTranscript.isEmpty {
+                            self.statusMessage = "Tap the mic and speak clearly (\(error.localizedDescription))."
+                        }
+                        self.stop()
+                    } else if result?.isFinal ?? false {
                         self.stop()
                     }
                 }
@@ -128,6 +138,7 @@ final class RamblerSpeechRecognizer: ObservableObject {
         recognitionTask = nil
         isListening = false
         audioLevel = 0
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         if !cleanedTranscript.isEmpty {
             statusMessage = "Tap ✓ to save and paste directly from Gboard Pro."
         }

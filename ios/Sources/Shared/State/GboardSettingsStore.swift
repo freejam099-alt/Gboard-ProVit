@@ -326,6 +326,7 @@ public final class GboardSettingsStore: ObservableObject {
         if updated.count > 20 {
             updated = Array(updated.prefix(20))
         }
+        guard updated != clipboardItems else { return }
         clipboardItems = updated
     }
 

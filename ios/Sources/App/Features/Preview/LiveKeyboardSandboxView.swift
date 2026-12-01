@@ -2,9 +2,17 @@ import SwiftUI
 
 struct LiveKeyboardSandboxView: View {
     @EnvironmentObject private var store: GboardSettingsStore
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     let palette: GboardPalette
     @State private var sampleText = ""
     @State private var showRamblerSheet = false
+
+    private var previewHeight: CGFloat {
+        let isWidePad = (UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass != .compact)
+        let base: CGFloat = isWidePad ? 330 : 284
+        let extra: CGFloat = store.numberRowEnabled ? (isWidePad ? 52 : 44) : 0
+        return base + extra
+    }
 
     var body: some View {
         ZStack {
@@ -42,7 +50,7 @@ struct LiveKeyboardSandboxView: View {
                         sampleText = GeminiRamblerEngine.transform(sampleText, style: style)
                     }
                 )
-                .frame(height: 318)
+                .frame(height: previewHeight)
             }
             .frame(maxWidth: 740)
             .frame(maxWidth: .infinity)

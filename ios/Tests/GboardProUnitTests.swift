@@ -89,4 +89,15 @@ final class GboardProUnitTests: XCTestCase {
         XCTAssertNil(store.consumePendingRamblerText())
         defaults.removePersistentDomain(forName: suiteName)
     }
+
+    func testClipboardDeduplicationAvoidsRedundantWrites() {
+        let suiteName = "test.clip.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let store = GboardSettingsStore(defaults: defaults, useKeychainBridge: false)
+        store.saveClipboardEntry("First note")
+        let initialItems = store.clipboardItems
+        store.saveClipboardEntry("First note")
+        XCTAssertEqual(store.clipboardItems, initialItems)
+        defaults.removePersistentDomain(forName: suiteName)
+    }
 }

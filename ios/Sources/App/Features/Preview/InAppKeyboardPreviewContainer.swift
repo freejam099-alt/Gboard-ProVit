@@ -4,6 +4,7 @@ import SwiftUI
 struct InAppKeyboardPreviewContainer: View {
     let palette: GboardPalette
     @ObservedObject var store: GboardSettingsStore
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     let onInsertText: (String) -> Void
     let onBackspace: () -> Void
     var onOpenRambler: (() -> Void)? = nil
@@ -17,6 +18,13 @@ struct InAppKeyboardPreviewContainer: View {
     private var activeLang: KeyboardLanguageItem {
         LanguageCatalog.item(for: store.activeLanguageCode)
     }
+
+    private var isWidePad: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass != .compact
+    }
+
+    private var keyHeight: CGFloat { isWidePad ? 48 : 42 }
+    private var keySpacing: CGFloat { isWidePad ? 7 : 5 }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -124,53 +132,54 @@ struct InAppKeyboardPreviewContainer: View {
                 let rows = symbolsMode ? LanguageCatalog.symbolRows : activeLang.rows
                 if store.numberRowEnabled && !symbolsMode {
                     keyRow(LanguageCatalog.numberRow, isFirstLetterRow: false, isFunctionRow: false)
+                        .padding(.horizontal, 6)
                 }
                 ForEach(Array(rows.enumerated()), id: \.offset) { idx, row in
-                    HStack(spacing: 5) {
+                    HStack(spacing: keySpacing) {
                         if idx == 1 && row.count == 9 && !symbolsMode {
-                            Spacer().frame(width: 12)
+                            Spacer().frame(width: isWidePad ? 26 : 12)
                         }
                         if idx == rows.count - 1 {
-                            specialKey(icon: symbolsMode ? "textformat.abc" : (shifted ? "shift.fill" : "shift"), width: 42) {
+                            specialKey(icon: symbolsMode ? "textformat.abc" : (shifted ? "shift.fill" : "shift"), width: isWidePad ? 84 : 42) {
                                 if !symbolsMode { shifted.toggle() }
                             }
                         }
                         keyRow(row, isFirstLetterRow: idx == 0 && !symbolsMode, isFunctionRow: false)
                         if idx == 1 && row.count == 9 && !symbolsMode {
-                            Spacer().frame(width: 12)
+                            Spacer().frame(width: isWidePad ? 26 : 12)
                         }
                         if idx == rows.count - 1 {
-                            specialKey(icon: "delete.left", width: 42) {
+                            specialKey(icon: "delete.left", width: isWidePad ? 84 : 42) {
                                 onBackspace()
                             }
                         }
                     }
                     .padding(.horizontal, 6)
                 }
-                HStack(spacing: 5) {
-                    specialKey(title: symbolsMode ? "ABC" : "?123", width: 48, isCapsule: true) {
+                HStack(spacing: keySpacing) {
+                    specialKey(title: symbolsMode ? "ABC" : "?123", width: isWidePad ? 86 : 48, isCapsule: true) {
                         symbolsMode.toggle()
                     }
-                    specialKey(title: ",", width: 32) {
+                    specialKey(title: ",", width: isWidePad ? 54 : 32) {
                         onInsertText(",")
                     }
-                    specialKey(icon: "globe", width: 34) {
+                    specialKey(icon: "globe", width: isWidePad ? 54 : 34) {
                         store.cycleActiveLanguage()
                     }
                     Button {
                         onInsertText(" ")
                     } label: {
                         Text(activeLang.layoutLabel)
-                            .font(.system(size: 13.5, weight: .medium))
+                            .font(.system(size: isWidePad ? 15 : 13.5, weight: .medium))
                             .foregroundColor(palette.textSecondary)
-                            .frame(maxWidth: .infinity, minHeight: 42)
+                            .frame(maxWidth: .infinity, minHeight: keyHeight)
                             .background(keyShape(isFunction: false, isCapsule: true))
                     }
                     .buttonStyle(.plain)
-                    specialKey(title: ".", width: 32) {
+                    specialKey(title: ".", width: isWidePad ? 54 : 32) {
                         onInsertText(".")
                     }
-                    specialKey(icon: "return", width: 54, isAccent: true, isCapsule: true) {
+                    specialKey(icon: "return", width: isWidePad ? 98 : 54, isAccent: true, isCapsule: true) {
                         onInsertText("\n")
                     }
                 }
@@ -185,7 +194,7 @@ struct InAppKeyboardPreviewContainer: View {
     @ViewBuilder
     private func keyRow(_ keys: [String], isFirstLetterRow: Bool, isFunctionRow: Bool) -> some View {
         let showHints = isFirstLetterRow && !store.numberRowEnabled && activeLang.code == "en-US" && keys.count == 10
-        HStack(spacing: 5) {
+        HStack(spacing: keySpacing) {
             ForEach(Array(keys.enumerated()), id: \.offset) { idx, key in
                 let display = shifted ? key.uppercased() : key
                 Button {
@@ -194,9 +203,9 @@ struct InAppKeyboardPreviewContainer: View {
                 } label: {
                     ZStack(alignment: .topTrailing) {
                         Text(display)
-                            .font(.system(size: 19, weight: .regular))
+                            .font(.system(size: isWidePad ? 21 : 19, weight: .regular))
                             .foregroundColor(palette.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: 42)
+                            .frame(maxWidth: .infinity, minHeight: keyHeight)
                         if showHints {
                             Text(LanguageCatalog.numberRow[idx])
                                 .font(.system(size: 9, weight: .semibold))
@@ -223,7 +232,7 @@ struct InAppKeyboardPreviewContainer: View {
                 }
             }
             .foregroundColor(isAccent ? palette.ctaForeground : palette.textPrimary)
-            .frame(width: width, height: 42)
+            .frame(width: width, height: keyHeight)
             .background(
                 Group {
                     if isAccent {
@@ -240,13 +249,40 @@ struct InAppKeyboardPreviewContainer: View {
     @ViewBuilder
     private func keyShape(isFunction: Bool, isCapsule: Bool) -> some View {
         let base = Color(hex: isFunction ? palette.keyFunctionHex : palette.keyBackgroundHex)
-        let radius: CGFloat = isCapsule ? 21 : (palette.isLiquidGlass ? 12 : 8)
-        RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(base)
-            .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .stroke(palette.isLiquidGlass ? palette.surfaceStroke : Color.black.opacity(palette.isDark ? 0.25 : 0.08), lineWidth: 0.8)
-            )
-            .shadow(color: palette.isAmoled ? .clear : Color.black.opacity(palette.isDark ? 0.22 : 0.09), radius: 1, x: 0, y: 1)
+        let radius: CGFloat = isCapsule ? (keyHeight / 2.0) : (palette.isLiquidGlass ? 12 : 8)
+        if palette.isLiquidGlass {
+            let domeTop = Color(hex: palette.orbBodyTopHex).opacity(palette.isDark ? 0.55 : 0.72)
+            let midColor = Color(hex: palette.orbBodyMidHex).opacity(palette.isDark ? 0.84 : 0.76)
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: isFunction ? [Color(hex: palette.keyFunctionHex), midColor, Color(hex: palette.keyFunctionHex)] : [base, midColor, domeTop],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .stroke(
+                            LinearGradient(
+                                colors: palette.isDark || palette.isAmoled
+                                    ? [Color.white.opacity(0.42), Color.white.opacity(0.12), palette.accent.opacity(0.35)]
+                                    : [Color.white, palette.surfaceStroke, Color.white.opacity(0.85)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1.05
+                        )
+                )
+                .shadow(color: palette.isAmoled ? .clear : Color.black.opacity(palette.isDark ? 0.24 : 0.08), radius: 1.5, x: 0, y: 1)
+        } else {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(base)
+                .overlay(
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .stroke(Color.black.opacity(palette.isDark ? 0.25 : 0.08), lineWidth: 0.8)
+                )
+                .shadow(color: palette.isAmoled ? .clear : Color.black.opacity(palette.isDark ? 0.22 : 0.09), radius: 1, x: 0, y: 1)
+        }
     }
 }

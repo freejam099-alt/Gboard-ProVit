@@ -52,6 +52,12 @@ public enum KeychainSharedBridge {
             addQuery[kSecValueData as String] = data
             addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
             _ = SecItemAdd(addQuery as CFDictionary, nil)
+        } else if status != errSecSuccess {
+            SecItemDelete(baseQuery as CFDictionary)
+            var addQuery = baseQuery
+            addQuery[kSecValueData as String] = data
+            addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            _ = SecItemAdd(addQuery as CFDictionary, nil)
         }
     }
 
