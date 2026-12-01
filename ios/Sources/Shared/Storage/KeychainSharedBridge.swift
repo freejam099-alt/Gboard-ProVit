@@ -23,8 +23,18 @@ public struct SharedSettingsPayload: Codable, Equatable {
     public var showGestureTrail: Bool
     public var clipboardHistoryEnabled: Bool
     public var clipboardItems: [String]
+    public var clipboardRetentionHours: Int?
     public var pendingRamblerText: String
     public var pendingRamblerTimestamp: TimeInterval
+    public var aiWritingToolsEnabled: Bool?
+    public var aiAllKeyboardsEnabled: Bool?
+    public var advancedVoiceEnabled: Bool?
+    public var roundedKeysEnabled: Bool?
+    public var googleSansEnabled: Bool?
+    public var undoButtonEnabled: Bool?
+    public var frequentEmojisEnabled: Bool?
+    public var recentEmojis: [String]?
+    public var writingToolsBackend: String?
 }
 
 /// Cross-process state bridge backed by the app & keyboard extension's shared Keychain access group (`<TeamID>.*`).
@@ -32,6 +42,52 @@ public struct SharedSettingsPayload: Codable, Equatable {
 public enum KeychainSharedBridge {
     private static let service = "com.smartworldarafath.gboardpro.shared_state.v1"
     private static let account = "preferences"
+    private static let apiKeyService = "com.smartworldarafath.gboardpro.gemini_api_key.v1"
+    private static let apiKeyAccount = "gemini_user_key"
+
+    public static func saveGeminiApiKey(_ key: String) {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: apiKeyService,
+            kSecAttrAccount as String: apiKeyAccount
+        ]
+        if trimmed.isEmpty {
+            SecItemDelete(baseQuery as CFDictionary)
+            return
+        }
+        guard let data = trimmed.data(using: .utf8) else { return }
+        let status = SecItemUpdate(baseQuery as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if status == errSecItemNotFound {
+            var addQuery = baseQuery
+            addQuery[kSecValueData as String] = data
+            addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            _ = SecItemAdd(addQuery as CFDictionary, nil)
+        } else if status != errSecSuccess {
+            SecItemDelete(baseQuery as CFDictionary)
+            var addQuery = baseQuery
+            addQuery[kSecValueData as String] = data
+            addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            _ = SecItemAdd(addQuery as CFDictionary, nil)
+        }
+    }
+
+    public static func loadGeminiApiKey() -> String {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: apiKeyService,
+            kSecAttrAccount as String: apiKeyAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: AnyObject?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data,
+              let key = String(data: data, encoding: .utf8) else {
+            return ""
+        }
+        return key.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     public static func save(_ payload: SharedSettingsPayload) {
         guard let data = try? JSONEncoder().encode(payload) else { return }

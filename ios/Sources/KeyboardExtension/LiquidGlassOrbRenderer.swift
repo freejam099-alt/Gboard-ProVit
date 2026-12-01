@@ -21,6 +21,9 @@ final class LiquidGlassKeyButton: UIButton {
     var isCapsulePill: Bool = false {
         didSet { setNeedsDisplay() }
     }
+    var useRoundedKeys: Bool = true {
+        didSet { setNeedsDisplay() }
+    }
     var hintText: String? {
         didSet { setNeedsDisplay() }
     }
@@ -59,10 +62,12 @@ final class LiquidGlassKeyButton: UIButton {
         guard let ctx = UIGraphicsGetCurrentContext(), let palette else { return }
         let insetRect = rect.insetBy(dx: 0.75, dy: 0.75)
         let radius: CGFloat
-        if isCircularOrb || isCapsulePill {
+        if isCircularOrb || (isCapsulePill && useRoundedKeys) {
             radius = min(insetRect.width, insetRect.height) / 2.0
+        } else if useRoundedKeys {
+            radius = palette.isLiquidGlass ? 11.5 : 7.5
         } else {
-            radius = palette.isLiquidGlass ? 11.5 : 7.0
+            radius = 4.0
         }
 
         let path = UIBezierPath(roundedRect: insetRect, cornerRadius: radius)

@@ -52,6 +52,18 @@ final class GboardKeyboardViewController: UIInputViewController {
     private var activeWordBuffer: String = ""
     private var glideSwipedKeys: [String] = []
     private var isGliding = false
+    private var undoStack: [(before: String, after: String)] = []
+    private var ramblerStatusMessage: String? = nil
+    private var isProcessingAI: Bool = false
+
+    private func keycapFont(size: CGFloat, weight: UIFont.Weight) -> UIFont {
+        let base = UIFont.systemFont(ofSize: size, weight: weight)
+        guard store.googleSansEnabled,
+              let rounded = base.fontDescriptor.withDesign(.rounded) else {
+            return base
+        }
+        return UIFont(descriptor: rounded, size: size)
+    }
 
     private var currentPalette: GboardPalette {
         let isDark = (traitCollection.userInterfaceStyle == .dark) || store.amoledBlackEnabled
@@ -276,26 +288,42 @@ final class GboardKeyboardViewController: UIInputViewController {
             let shortPreview = pending.count > 24 ? String(pending.prefix(24)) + "…" : pending
             chip.setTitle("✨ Paste: \(shortPreview)", for: .normal)
             chip.setTitleColor(UIColor(palette.ctaForeground), for: .normal)
-            chip.titleLabel?.font = .systemFont(ofSize: 12.5, weight: .semibold)
+            chip.titleLabel?.font = keycapFont(size: 12.5, weight: .semibold)
             chip.backgroundColor = UIColor(palette.accent)
             chip.layer.cornerRadius = 15
             chip.contentEdgeInsets = UIEdgeInsets(top: 5, left: 10, bottom: 5, right: 10)
             chip.addAction(UIAction { [weak self] _ in
                 guard let self, let text = self.store.consumePendingRamblerText() else { return }
                 self.triggerHaptic()
-                self.textDocumentProxy.insertText(text + " ")
+                let inserted = text + " "
+                self.textDocumentProxy.insertText(inserted)
+                self.pushUndo(before: "", after: inserted)
                 self.rebuildAll()
             }, for: .touchUpInside)
             pasteVoiceChipButton = chip
             topBarStack.addArrangedSubview(chip)
         } else {
+            if store.undoButtonEnabled && !undoStack.isEmpty {
+                let undoBtn = UIButton(type: .custom)
+                undoBtn.setTitle("↶ Undo", for: .normal)
+                undoBtn.setTitleColor(UIColor(palette.ctaForeground), for: .normal)
+                undoBtn.titleLabel?.font = keycapFont(size: 12, weight: .bold)
+                undoBtn.backgroundColor = UIColor(palette.accent)
+                undoBtn.layer.cornerRadius = 14
+                undoBtn.contentEdgeInsets = UIEdgeInsets(top: 4, left: 9, bottom: 4, right: 9)
+                undoBtn.setContentHuggingPriority(.required, for: .horizontal)
+                undoBtn.addAction(UIAction { [weak self] _ in
+                    self?.performUndo()
+                }, for: .touchUpInside)
+                topBarStack.addArrangedSubview(undoBtn)
+            }
             let suggestionsHolder = UIStackView()
             suggestionsHolder.axis = .horizontal
             suggestionsHolder.distribution = .fillEqually
             suggestionsHolder.spacing = 4
             for idx in 0..<3 {
                 let b = UIButton(type: .custom)
-                b.titleLabel?.font = .systemFont(ofSize: 14.5, weight: .medium)
+                b.titleLabel?.font = keycapFont(size: 14.5, weight: .medium)
                 b.setTitleColor(UIColor(palette.textPrimary), for: .normal)
                 b.tag = idx
                 b.addTarget(self, action: #selector(handleSuggestionTap(_:)), for: .touchUpInside)
@@ -448,13 +476,14 @@ final class GboardKeyboardViewController: UIInputViewController {
             let btn = LiquidGlassKeyButton(type: .custom)
             btn.palette = palette
             btn.orbRole = .normal
+            btn.useRoundedKeys = store.roundedKeysEnabled
             if showHints {
                 btn.hintText = LanguageCatalog.numberRow[idx]
             }
             let displayed = (drawerMode == .letters && shiftState != .lowercase) ? ch.uppercased() : ch
             btn.setTitle(displayed, for: .normal)
             btn.setTitleColor(UIColor(palette.textPrimary), for: .normal)
-            btn.titleLabel?.font = .systemFont(ofSize: isPad ? 22 : 21, weight: .regular)
+            btn.titleLabel?.font = keycapFont(size: isPad ? 22 : 21, weight: .regular)
             btn.addTarget(self, action: #selector(handleKeyTouchDown(_:)), for: .touchDown)
             btn.addTarget(self, action: #selector(handleCharacterKeyTap(_:)), for: .touchUpInside)
             btn.addTarget(self, action: #selector(handleKeyTouchCancel(_:)), for: [.touchUpOutside, .touchCancel])
@@ -512,9 +541,10 @@ final class GboardKeyboardViewController: UIInputViewController {
         spaceBtn.palette = palette
         spaceBtn.orbRole = .normal
         spaceBtn.isCapsulePill = true
+        spaceBtn.useRoundedKeys = store.roundedKeysEnabled
         spaceBtn.setTitle(lang.layoutLabel, for: .normal)
         spaceBtn.setTitleColor(UIColor(palette.textSecondary), for: .normal)
-        spaceBtn.titleLabel?.font = .systemFont(ofSize: isPad ? 15 : 13.5, weight: .medium)
+        spaceBtn.titleLabel?.font = keycapFont(size: isPad ? 15 : 13.5, weight: .medium)
         spaceBtn.addTarget(self, action: #selector(handleSpaceTap), for: .touchUpInside)
         let spaceLongPress = UILongPressGestureRecognizer(target: self, action: #selector(handleSpaceLongPress(_:)))
         spaceBtn.addGestureRecognizer(spaceLongPress)
@@ -575,6 +605,7 @@ final class GboardKeyboardViewController: UIInputViewController {
         btn.palette = palette
         btn.orbRole = role
         btn.isCapsulePill = isCapsulePill
+        btn.useRoundedKeys = store.roundedKeysEnabled
         btn.tintColor = UIColor(role == .accentAction ? palette.ctaForeground : palette.textPrimary)
         if let systemName {
             let cfg = UIImage.SymbolConfiguration(pointSize: 16, weight: .medium)
@@ -583,7 +614,7 @@ final class GboardKeyboardViewController: UIInputViewController {
         if let title {
             btn.setTitle(title, for: .normal)
             btn.setTitleColor(UIColor(role == .accentAction ? palette.ctaForeground : palette.textPrimary), for: .normal)
-            btn.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+            btn.titleLabel?.font = keycapFont(size: 14, weight: .semibold)
         }
         if let fixedWidth {
             btn.widthAnchor.constraint(equalToConstant: fixedWidth).isActive = true
@@ -620,7 +651,12 @@ final class GboardKeyboardViewController: UIInputViewController {
         ])
 
         let columns = useWidePadLayout ? 12 : 8
-        let emojis = LanguageCatalog.emojiGrid
+        let emojis: [String]
+        if store.frequentEmojisEnabled && !store.recentEmojis.isEmpty {
+            emojis = store.recentEmojis + LanguageCatalog.emojiGrid.filter { !store.recentEmojis.contains($0) }
+        } else {
+            emojis = LanguageCatalog.emojiGrid
+        }
         for start in stride(from: 0, to: emojis.count, by: columns) {
             let row = UIStackView()
             row.axis = .horizontal
@@ -632,6 +668,7 @@ final class GboardKeyboardViewController: UIInputViewController {
                 b.setTitle(emoji, for: .normal)
                 b.titleLabel?.font = .systemFont(ofSize: useWidePadLayout ? 28 : 26)
                 b.addAction(UIAction { [weak self] _ in
+                    self?.store.recordEmojiUse(emoji)
                     self?.commitCharacter(emoji)
                 }, for: .touchUpInside)
                 row.addArrangedSubview(b)
@@ -712,36 +749,59 @@ final class GboardKeyboardViewController: UIInputViewController {
             container.widthAnchor.constraint(equalTo: scroll.widthAnchor, constant: -16)
         ])
 
+        let headerRow = UIStackView()
+        headerRow.axis = .horizontal
+        headerRow.alignment = .center
+        headerRow.spacing = 8
+
         let headerLabel = UILabel()
         headerLabel.text = "Gemini Rambler • Voice & AI Writing Tools"
-        headerLabel.font = .systemFont(ofSize: 13.5, weight: .bold)
+        headerLabel.font = keycapFont(size: 13.5, weight: .bold)
         headerLabel.textColor = UIColor(palette.textPrimary)
-        container.addArrangedSubview(headerLabel)
+        headerRow.addArrangedSubview(headerLabel)
 
-        let voiceBtn = LiquidGlassKeyButton(type: .custom)
-        voiceBtn.palette = palette
-        voiceBtn.orbRole = .accentAction
-        voiceBtn.isCapsulePill = true
-        voiceBtn.setTitle("  🎙 Start Gemini Rambler Voice Mic", for: .normal)
-        voiceBtn.setTitleColor(UIColor(palette.ctaForeground), for: .normal)
-        voiceBtn.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)
-        voiceBtn.heightAnchor.constraint(equalToConstant: 44).isActive = true
-        voiceBtn.addAction(UIAction { [weak self] _ in
-            self?.triggerHaptic()
-            self?.openHostURL("gboardpro://rambler")
-        }, for: .touchUpInside)
-        container.addArrangedSubview(voiceBtn)
+        let engineBadge = UILabel()
+        let hasCloudAI = hasFullAccess && store.writingToolsBackend == "cloud" && !KeychainSharedBridge.loadGeminiApiKey().isEmpty
+        engineBadge.text = isProcessingAI ? "Working..." : (hasCloudAI ? "☁️ Gemini AI" : "⚡ On-Device")
+        engineBadge.font = keycapFont(size: 11, weight: .bold)
+        engineBadge.textColor = UIColor(palette.accent)
+        engineBadge.setContentHuggingPriority(.required, for: .horizontal)
+        headerRow.addArrangedSubview(engineBadge)
+        container.addArrangedSubview(headerRow)
+
+        if store.advancedVoiceEnabled {
+            let voiceBtn = LiquidGlassKeyButton(type: .custom)
+            voiceBtn.palette = palette
+            voiceBtn.orbRole = .accentAction
+            voiceBtn.isCapsulePill = true
+            voiceBtn.useRoundedKeys = store.roundedKeysEnabled
+            voiceBtn.setTitle("  🎙 Start Gemini Rambler Voice Mic", for: .normal)
+            voiceBtn.setTitleColor(UIColor(palette.ctaForeground), for: .normal)
+            voiceBtn.titleLabel?.font = keycapFont(size: 15, weight: .semibold)
+            voiceBtn.heightAnchor.constraint(equalToConstant: 44).isActive = true
+            voiceBtn.addAction(UIAction { [weak self] _ in
+                self?.triggerHaptic()
+                self?.ramblerStatusMessage = "Opening Gboard Pro Mic — speak, then tap Save ✓"
+                self?.openHostURL("gboardpro://rambler")
+            }, for: .touchUpInside)
+            container.addArrangedSubview(voiceBtn)
+        }
 
         let statusHint = UILabel()
-        let currentContext = (textDocumentProxy.documentContextBeforeInput ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !store.pendingRamblerText.isEmpty {
-            statusHint.text = "Voice text ready! Tap below to insert:"
+        statusHint.numberOfLines = 2
+        let currentContext = (textDocumentProxy.selectedText ?? textDocumentProxy.documentContextBeforeInput ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let customMsg = ramblerStatusMessage, !customMsg.isEmpty {
+            statusHint.text = customMsg
+        } else if !hasFullAccess {
+            statusHint.text = "Tip: Enable 'Allow Full Access' in Settings > Keyboards > Gboard Pro for live Mic & Cloud AI sync."
+        } else if !store.pendingRamblerText.isEmpty {
+            statusHint.text = "Voice dictation ready! Tap below to insert:"
         } else if currentContext.isEmpty {
-            statusHint.text = "Type a sentence in your app, then tap an AI Writing Tool:"
+            statusHint.text = "Type a sentence in your app (or tap Voice Mic above), then pick an AI Writing Tool:"
         } else {
-            statusHint.text = "Transform your current sentence directly in-place:"
+            statusHint.text = "Tap any AI Writing Tool below to refine your sentence in-place:"
         }
-        statusHint.font = .systemFont(ofSize: 12, weight: .medium)
+        statusHint.font = keycapFont(size: 12, weight: .medium)
         statusHint.textColor = UIColor(palette.textSecondary)
         container.addArrangedSubview(statusHint)
 
@@ -749,71 +809,173 @@ final class GboardKeyboardViewController: UIInputViewController {
             let insertBtn = LiquidGlassKeyButton(type: .custom)
             insertBtn.palette = palette
             insertBtn.orbRole = .functionKey
+            insertBtn.useRoundedKeys = store.roundedKeysEnabled
             insertBtn.setTitle("✓ Insert: \(store.pendingRamblerText)", for: .normal)
             insertBtn.setTitleColor(UIColor(palette.textPrimary), for: .normal)
-            insertBtn.titleLabel?.font = .systemFont(ofSize: 13.5, weight: .semibold)
+            insertBtn.titleLabel?.font = keycapFont(size: 13.5, weight: .semibold)
             insertBtn.heightAnchor.constraint(equalToConstant: 38).isActive = true
             insertBtn.addAction(UIAction { [weak self] _ in
                 guard let self, let text = self.store.consumePendingRamblerText() else { return }
                 self.triggerHaptic()
-                self.textDocumentProxy.insertText(text + " ")
+                let inserted = text + " "
+                self.textDocumentProxy.insertText(inserted)
+                self.pushUndo(before: "", after: inserted)
+                self.ramblerStatusMessage = nil
                 self.drawerMode = .letters
                 self.rebuildAll()
             }, for: .touchUpInside)
             container.addArrangedSubview(insertBtn)
         }
 
-        let toolsRow1 = UIStackView()
-        toolsRow1.axis = .horizontal
-        toolsRow1.distribution = .fillEqually
-        toolsRow1.spacing = 6
+        let aiSupportedForLang = store.aiAllKeyboardsEnabled || store.activeLanguageCode == "en-US"
+        if store.aiWritingToolsEnabled && aiSupportedForLang {
+            let toolsRow1 = UIStackView()
+            toolsRow1.axis = .horizontal
+            toolsRow1.distribution = .fillEqually
+            toolsRow1.spacing = 6
 
-        let toolsRow2 = UIStackView()
-        toolsRow2.axis = .horizontal
-        toolsRow2.distribution = .fillEqually
-        toolsRow2.spacing = 6
+            let toolsRow2 = UIStackView()
+            toolsRow2.axis = .horizontal
+            toolsRow2.distribution = .fillEqually
+            toolsRow2.spacing = 6
 
-        for (idx, style) in WritingToolStyle.allCases.enumerated() {
-            let btn = LiquidGlassKeyButton(type: .custom)
-            btn.palette = palette
-            btn.orbRole = .normal
-            btn.setTitle(style.shortBadge, for: .normal)
-            btn.setTitleColor(UIColor(palette.textPrimary), for: .normal)
-            btn.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
-            btn.heightAnchor.constraint(equalToConstant: 38).isActive = true
-            btn.addAction(UIAction { [weak self] _ in
-                self?.applyWritingToolInPlace(style: style)
-            }, for: .touchUpInside)
-            if idx < 3 {
-                toolsRow1.addArrangedSubview(btn)
-            } else {
-                toolsRow2.addArrangedSubview(btn)
+            for (idx, style) in WritingToolStyle.allCases.enumerated() {
+                let btn = LiquidGlassKeyButton(type: .custom)
+                btn.palette = palette
+                btn.orbRole = .normal
+                btn.useRoundedKeys = store.roundedKeysEnabled
+                btn.setTitle(style.shortBadge, for: .normal)
+                btn.setTitleColor(UIColor(palette.textPrimary), for: .normal)
+                btn.titleLabel?.font = keycapFont(size: 12.5, weight: .semibold)
+                btn.heightAnchor.constraint(equalToConstant: 38).isActive = true
+                btn.addAction(UIAction { [weak self] _ in
+                    self?.applyWritingToolInPlace(style: style)
+                }, for: .touchUpInside)
+                if idx < 4 {
+                    toolsRow1.addArrangedSubview(btn)
+                } else {
+                    toolsRow2.addArrangedSubview(btn)
+                }
             }
+            if store.undoButtonEnabled {
+                let undoTile = LiquidGlassKeyButton(type: .custom)
+                undoTile.palette = palette
+                undoTile.orbRole = .functionKey
+                undoTile.useRoundedKeys = store.roundedKeysEnabled
+                undoTile.setTitle("↶ Undo", for: .normal)
+                undoTile.setTitleColor(UIColor(undoStack.isEmpty ? palette.textSecondary : palette.accent), for: .normal)
+                undoTile.titleLabel?.font = keycapFont(size: 12.5, weight: .bold)
+                undoTile.heightAnchor.constraint(equalToConstant: 38).isActive = true
+                undoTile.isEnabled = !undoStack.isEmpty
+                undoTile.addAction(UIAction { [weak self] _ in
+                    self?.performUndo()
+                }, for: .touchUpInside)
+                toolsRow2.addArrangedSubview(undoTile)
+            }
+            container.addArrangedSubview(toolsRow1)
+            container.addArrangedSubview(toolsRow2)
         }
-        container.addArrangedSubview(toolsRow1)
-        container.addArrangedSubview(toolsRow2)
+    }
+
+    private func pushUndo(before: String, after: String) {
+        guard before != after else { return }
+        undoStack.append((before: before, after: after))
+        if undoStack.count > 12 {
+            undoStack.removeFirst()
+        }
+    }
+
+    private func performUndo() {
+        guard let last = undoStack.popLast() else { return }
+        triggerHaptic()
+        for _ in last.after {
+            textDocumentProxy.deleteBackward()
+        }
+        if !last.before.isEmpty {
+            textDocumentProxy.insertText(last.before)
+        }
+        ramblerStatusMessage = "Reverted previous edit."
+        rebuildAll()
     }
 
     private func applyWritingToolInPlace(style: WritingToolStyle) {
         triggerHaptic()
-        guard let rawBefore = textDocumentProxy.documentContextBeforeInput,
-              !rawBefore.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        // If user has pending Rambler text waiting and document is empty, transform the pending text itself!
+        let selected = (textDocumentProxy.selectedText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawBefore = textDocumentProxy.documentContextBeforeInput ?? ""
+
+        let targetSegment: String
+        let isPendingOnly: Bool
+        if !selected.isEmpty {
+            targetSegment = selected
+            isPendingOnly = false
+        } else if !rawBefore.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if let lastNewline = rawBefore.lastIndex(of: "\n") {
+                targetSegment = String(rawBefore[rawBefore.index(after: lastNewline)...])
+            } else {
+                targetSegment = rawBefore
+            }
+            isPendingOnly = false
+        } else if !store.pendingRamblerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            targetSegment = store.pendingRamblerText
+            isPendingOnly = true
+        } else {
+            ramblerStatusMessage = "Type a sentence first (or use Voice Mic), then tap \(style.shortBadge)."
+            rebuildAll()
             return
         }
-        let targetSegment: String
-        if let lastNewline = rawBefore.lastIndex(of: "\n") {
-            targetSegment = String(rawBefore[rawBefore.index(after: lastNewline)...])
-        } else {
-            targetSegment = rawBefore
+
+        guard !targetSegment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            ramblerStatusMessage = "Type a sentence first, then tap \(style.shortBadge)."
+            rebuildAll()
+            return
         }
-        guard !targetSegment.isEmpty else { return }
+
+        let apiKey = hasFullAccess ? KeychainSharedBridge.loadGeminiApiKey() : ""
+        let backend = store.writingToolsBackend
+        if backend == "cloud" && !apiKey.isEmpty {
+            isProcessingAI = true
+            ramblerStatusMessage = "Applying \(style.title) with Gemini AI..."
+            rebuildAll()
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let result = await GeminiRamblerEngine.transformAsync(targetSegment, style: style, apiKey: apiKey, backend: backend)
+                self.isProcessingAI = false
+                if isPendingOnly {
+                    self.store.savePendingRamblerText(result.text)
+                    self.ramblerStatusMessage = result.usedCloudAI ? "✓ Polished pending voice text (Cloud AI)" : "✓ Polished pending text"
+                    self.rebuildAll()
+                } else {
+                    if selected.isEmpty {
+                        for _ in targetSegment { self.textDocumentProxy.deleteBackward() }
+                    }
+                    self.textDocumentProxy.insertText(result.text)
+                    self.pushUndo(before: targetSegment, after: result.text)
+                    self.ramblerStatusMessage = nil
+                    self.drawerMode = .letters
+                    self.rebuildAll()
+                }
+            }
+            return
+        }
+
         let transformed = GeminiRamblerEngine.transform(targetSegment, style: style)
-        for _ in targetSegment {
-            textDocumentProxy.deleteBackward()
+        if isPendingOnly {
+            store.savePendingRamblerText(transformed)
+            ramblerStatusMessage = "✓ Updated pending voice text (\(style.title))"
+            rebuildAll()
+        } else {
+            if selected.isEmpty {
+                for _ in targetSegment {
+                    textDocumentProxy.deleteBackward()
+                }
+            }
+            textDocumentProxy.insertText(transformed)
+            pushUndo(before: targetSegment, after: transformed)
+            ramblerStatusMessage = nil
+            drawerMode = .letters
+            rebuildAll()
         }
-        textDocumentProxy.insertText(transformed)
-        drawerMode = .letters
-        rebuildAll()
     }
 
     private func applyDrawerVisibility() {

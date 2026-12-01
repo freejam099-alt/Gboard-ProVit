@@ -10,11 +10,30 @@ final class RamblerSpeechRecognizer: ObservableObject {
     @Published var statusMessage = "Tap the mic and just speak naturally..."
     @Published var audioLevel: Double = 0.0
     @Published var authorizationGranted = false
+    @Published var isProcessingAI = false
+    @Published var canUndo = false
 
     private let audioEngine = AVAudioEngine()
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
-    private let speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+    private var speechRecognizer: SFSpeechRecognizer?
+    private var activeLocaleId: String = "en-US"
+    private var undoHistory: [String] = []
+
+    init(localeIdentifier: String = "en-US") {
+        configureLocale(localeIdentifier)
+    }
+
+    func configureLocale(_ localeIdentifier: String) {
+        let candidate = localeIdentifier.isEmpty ? "en-US" : localeIdentifier
+        if let rec = SFSpeechRecognizer(locale: Locale(identifier: candidate)), rec.isAvailable {
+            speechRecognizer = rec
+            activeLocaleId = candidate
+        } else {
+            speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+            activeLocaleId = "en-US"
+        }
+    }
 
     func requestPermissionsAndStart() {
         SFSpeechRecognizer.requestAuthorization { [weak self] authStatus in
@@ -34,7 +53,7 @@ final class RamblerSpeechRecognizer: ObservableObject {
                         }
                     }
                 case .denied, .restricted:
-                    self.statusMessage = "Speech Recognition permission denied. Enable it in iOS Settings > Privacy & Security."
+                    self.statusMessage = "Speech Recognition permission denied. Enable it in Settings > Privacy & Security."
                 case .notDetermined:
                     self.statusMessage = "Waiting for Speech Recognition permission..."
                 @unknown default:
@@ -55,8 +74,11 @@ final class RamblerSpeechRecognizer: ObservableObject {
     func startSession() {
         stop()
 
+        if speechRecognizer == nil {
+            configureLocale(activeLocaleId)
+        }
         guard let recognizer = speechRecognizer, recognizer.isAvailable else {
-            statusMessage = "Speech recognizer is temporarily unavailable."
+            statusMessage = "Speech recognizer unavailable right now. You can type or paste below to use AI Writing Tools."
             return
         }
 
@@ -72,7 +94,7 @@ final class RamblerSpeechRecognizer: ObservableObject {
             let inputNode = audioEngine.inputNode
             let recordingFormat = inputNode.outputFormat(forBus: 0)
             guard recordingFormat.sampleRate > 0 && recordingFormat.channelCount > 0 else {
-                statusMessage = "Audio input format unavailable. Check microphone access and try again."
+                statusMessage = "Microphone format unavailable. Check mic permissions and retry."
                 stop()
                 return
             }
@@ -95,7 +117,7 @@ final class RamblerSpeechRecognizer: ObservableObject {
             audioEngine.prepare()
             try audioEngine.start()
             isListening = true
-            statusMessage = "Listening (Gemini Rambler)..."
+            statusMessage = "Listening via Gemini Rambler (\(activeLocaleId))..."
 
             recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
                 Task { @MainActor [weak self] in
@@ -103,7 +125,15 @@ final class RamblerSpeechRecognizer: ObservableObject {
                     if let result {
                         let spoken = result.bestTranscription.formattedString
                         self.rawTranscript = spoken
-                        self.cleanedTranscript = GeminiRamblerEngine.processVoiceTranscript(spoken)
+                        switch GeminiRamblerEngine.resolveVoiceAction(spoken, existingContext: "") {
+                        case .undoLast:
+                            self.undoLastEdit()
+                        case .clearAll, .clearLastSentence:
+                            self.pushUndoIfChanged()
+                            self.cleanedTranscript = ""
+                        case .replaceDocument(let text), .insert(let text):
+                            self.cleanedTranscript = text
+                        }
                     }
                     if let error {
                         if self.cleanedTranscript.isEmpty {
@@ -121,10 +151,59 @@ final class RamblerSpeechRecognizer: ObservableObject {
         }
     }
 
-    func applyStyle(_ style: WritingToolStyle) {
+    func applyStyle(_ style: WritingToolStyle, backend: String) {
         let source = cleanedTranscript.isEmpty ? rawTranscript : cleanedTranscript
-        guard !source.isEmpty else { return }
-        cleanedTranscript = GeminiRamblerEngine.transform(source, style: style)
+        guard !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            statusMessage = "Speak or type some text first, then tap an AI Writing Tool."
+            return
+        }
+        pushUndoIfChanged()
+        let key = KeychainSharedBridge.loadGeminiApiKey()
+        if backend == "cloud" && !key.isEmpty {
+            isProcessingAI = true
+            statusMessage = "Refining with Gemini AI (\(style.title))..."
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let result = await GeminiRamblerEngine.transformAsync(source, style: style, apiKey: key, backend: backend)
+                self.cleanedTranscript = result.text
+                self.isProcessingAI = false
+                self.statusMessage = result.usedCloudAI
+                    ? "Refined with Gemini Cloud AI (\(style.title))."
+                    : "Refined cleanly offline (\(style.title))."
+            }
+        } else {
+            cleanedTranscript = GeminiRamblerEngine.transform(source, style: style)
+            statusMessage = "Applied \(style.title)!"
+        }
+    }
+
+    func polishVoiceWithAI(backend: String) {
+        let source = rawTranscript.isEmpty ? cleanedTranscript : rawTranscript
+        guard !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        pushUndoIfChanged()
+        let key = KeychainSharedBridge.loadGeminiApiKey()
+        isProcessingAI = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let result = await GeminiRamblerEngine.processVoiceWithAI(source, apiKey: key, backend: backend)
+            self.cleanedTranscript = result.text
+            self.isProcessingAI = false
+            self.statusMessage = result.usedCloudAI ? "Polished via Gemini Cloud AI." : "Tidied with on-device Rambler."
+        }
+    }
+
+    func undoLastEdit() {
+        guard let prev = undoHistory.popLast() else { return }
+        cleanedTranscript = prev
+        canUndo = !undoHistory.isEmpty
+        statusMessage = "Reverted previous edit."
+    }
+
+    private func pushUndoIfChanged() {
+        if !cleanedTranscript.isEmpty && undoHistory.last != cleanedTranscript {
+            undoHistory.append(cleanedTranscript)
+            canUndo = true
+        }
     }
 
     func stop() {
@@ -139,7 +218,7 @@ final class RamblerSpeechRecognizer: ObservableObject {
         isListening = false
         audioLevel = 0
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        if !cleanedTranscript.isEmpty {
+        if !cleanedTranscript.isEmpty && !isProcessingAI {
             statusMessage = "Tap ✓ to save and paste directly from Gboard Pro."
         }
     }

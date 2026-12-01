@@ -81,6 +81,38 @@ public final class GboardSettingsStore: ObservableObject {
     @Published public var clipboardItems: [String] {
         didSet { persist { defaults.set(clipboardItems, forKey: PreferenceKeys.clipboardItems) } }
     }
+    @Published public var clipboardRetentionHours: Int {
+        didSet { persist { defaults.set(clipboardRetentionHours, forKey: PreferenceKeys.clipboardRetentionHours) } }
+    }
+
+    // Pro AI & Board UI (Android Feature Parity)
+    @Published public var aiWritingToolsEnabled: Bool {
+        didSet { persist { defaults.set(aiWritingToolsEnabled, forKey: PreferenceKeys.aiWritingToolsEnabled) } }
+    }
+    @Published public var aiAllKeyboardsEnabled: Bool {
+        didSet { persist { defaults.set(aiAllKeyboardsEnabled, forKey: PreferenceKeys.aiAllKeyboardsEnabled) } }
+    }
+    @Published public var advancedVoiceEnabled: Bool {
+        didSet { persist { defaults.set(advancedVoiceEnabled, forKey: PreferenceKeys.advancedVoiceEnabled) } }
+    }
+    @Published public var roundedKeysEnabled: Bool {
+        didSet { persist { defaults.set(roundedKeysEnabled, forKey: PreferenceKeys.roundedKeysEnabled) } }
+    }
+    @Published public var googleSansEnabled: Bool {
+        didSet { persist { defaults.set(googleSansEnabled, forKey: PreferenceKeys.googleSansEnabled) } }
+    }
+    @Published public var undoButtonEnabled: Bool {
+        didSet { persist { defaults.set(undoButtonEnabled, forKey: PreferenceKeys.undoButtonEnabled) } }
+    }
+    @Published public var frequentEmojisEnabled: Bool {
+        didSet { persist { defaults.set(frequentEmojisEnabled, forKey: PreferenceKeys.frequentEmojisEnabled) } }
+    }
+    @Published public var recentEmojis: [String] {
+        didSet { persist { defaults.set(recentEmojis, forKey: PreferenceKeys.recentEmojis) } }
+    }
+    @Published public var writingToolsBackend: String {
+        didSet { persist { defaults.set(writingToolsBackend, forKey: PreferenceKeys.writingToolsBackend) } }
+    }
 
     // Notifications (Android Beta 3 parity)
     @Published public var notifyAppUpdatesAlert: Bool {
@@ -143,6 +175,17 @@ public final class GboardSettingsStore: ObservableObject {
             "Gboard Pro iOS v2.2.0 (Beta 3)",
             "Hello from Gboard Pro!"
         ]
+        self.clipboardRetentionHours = defaults.object(forKey: PreferenceKeys.clipboardRetentionHours) as? Int ?? 24
+
+        self.aiWritingToolsEnabled = defaults.object(forKey: PreferenceKeys.aiWritingToolsEnabled) as? Bool ?? true
+        self.aiAllKeyboardsEnabled = defaults.object(forKey: PreferenceKeys.aiAllKeyboardsEnabled) as? Bool ?? true
+        self.advancedVoiceEnabled = defaults.object(forKey: PreferenceKeys.advancedVoiceEnabled) as? Bool ?? true
+        self.roundedKeysEnabled = defaults.object(forKey: PreferenceKeys.roundedKeysEnabled) as? Bool ?? true
+        self.googleSansEnabled = defaults.object(forKey: PreferenceKeys.googleSansEnabled) as? Bool ?? true
+        self.undoButtonEnabled = defaults.object(forKey: PreferenceKeys.undoButtonEnabled) as? Bool ?? true
+        self.frequentEmojisEnabled = defaults.object(forKey: PreferenceKeys.frequentEmojisEnabled) as? Bool ?? false
+        self.recentEmojis = defaults.stringArray(forKey: PreferenceKeys.recentEmojis) ?? []
+        self.writingToolsBackend = defaults.string(forKey: PreferenceKeys.writingToolsBackend) ?? "cloud"
 
         self.notifyAppUpdatesAlert = defaults.object(forKey: PreferenceKeys.notifyAppUpdates) as? Bool ?? true
         self.notifyBetaApkAlert = defaults.object(forKey: PreferenceKeys.notifyBetaBuilds) as? Bool ?? true
@@ -190,8 +233,18 @@ public final class GboardSettingsStore: ObservableObject {
             showGestureTrail: showGestureTrail,
             clipboardHistoryEnabled: clipboardHistoryEnabled,
             clipboardItems: clipboardItems,
+            clipboardRetentionHours: clipboardRetentionHours,
             pendingRamblerText: pendingRamblerText,
-            pendingRamblerTimestamp: pendingRamblerTimestamp
+            pendingRamblerTimestamp: pendingRamblerTimestamp,
+            aiWritingToolsEnabled: aiWritingToolsEnabled,
+            aiAllKeyboardsEnabled: aiAllKeyboardsEnabled,
+            advancedVoiceEnabled: advancedVoiceEnabled,
+            roundedKeysEnabled: roundedKeysEnabled,
+            googleSansEnabled: googleSansEnabled,
+            undoButtonEnabled: undoButtonEnabled,
+            frequentEmojisEnabled: frequentEmojisEnabled,
+            recentEmojis: recentEmojis,
+            writingToolsBackend: writingToolsBackend
         )
     }
 
@@ -234,6 +287,18 @@ public final class GboardSettingsStore: ObservableObject {
         if let clips = defaults.stringArray(forKey: PreferenceKeys.clipboardItems), clips != clipboardItems {
             clipboardItems = clips
         }
+        clipboardRetentionHours = defaults.object(forKey: PreferenceKeys.clipboardRetentionHours) as? Int ?? clipboardRetentionHours
+        aiWritingToolsEnabled = defaults.object(forKey: PreferenceKeys.aiWritingToolsEnabled) as? Bool ?? aiWritingToolsEnabled
+        aiAllKeyboardsEnabled = defaults.object(forKey: PreferenceKeys.aiAllKeyboardsEnabled) as? Bool ?? aiAllKeyboardsEnabled
+        advancedVoiceEnabled = defaults.object(forKey: PreferenceKeys.advancedVoiceEnabled) as? Bool ?? advancedVoiceEnabled
+        roundedKeysEnabled = defaults.object(forKey: PreferenceKeys.roundedKeysEnabled) as? Bool ?? roundedKeysEnabled
+        googleSansEnabled = defaults.object(forKey: PreferenceKeys.googleSansEnabled) as? Bool ?? googleSansEnabled
+        undoButtonEnabled = defaults.object(forKey: PreferenceKeys.undoButtonEnabled) as? Bool ?? undoButtonEnabled
+        frequentEmojisEnabled = defaults.object(forKey: PreferenceKeys.frequentEmojisEnabled) as? Bool ?? frequentEmojisEnabled
+        if let recents = defaults.stringArray(forKey: PreferenceKeys.recentEmojis) {
+            recentEmojis = recents
+        }
+        writingToolsBackend = defaults.string(forKey: PreferenceKeys.writingToolsBackend) ?? writingToolsBackend
         pendingRamblerText = defaults.string(forKey: PreferenceKeys.pendingRamblerText) ?? ""
         pendingRamblerTimestamp = defaults.double(forKey: PreferenceKeys.pendingRamblerTimestamp)
     }
@@ -262,6 +327,16 @@ public final class GboardSettingsStore: ObservableObject {
         showGestureTrail = payload.showGestureTrail
         clipboardHistoryEnabled = payload.clipboardHistoryEnabled
         clipboardItems = payload.clipboardItems
+        if let ret = payload.clipboardRetentionHours { clipboardRetentionHours = ret }
+        if let ai = payload.aiWritingToolsEnabled { aiWritingToolsEnabled = ai }
+        if let allK = payload.aiAllKeyboardsEnabled { aiAllKeyboardsEnabled = allK }
+        if let advVoice = payload.advancedVoiceEnabled { advancedVoiceEnabled = advVoice }
+        if let rKeys = payload.roundedKeysEnabled { roundedKeysEnabled = rKeys }
+        if let gSans = payload.googleSansEnabled { googleSansEnabled = gSans }
+        if let undo = payload.undoButtonEnabled { undoButtonEnabled = undo }
+        if let freq = payload.frequentEmojisEnabled { frequentEmojisEnabled = freq }
+        if let rec = payload.recentEmojis { recentEmojis = rec }
+        if let backend = payload.writingToolsBackend { writingToolsBackend = backend }
         pendingRamblerText = payload.pendingRamblerText
         pendingRamblerTimestamp = payload.pendingRamblerTimestamp
 
@@ -323,11 +398,22 @@ public final class GboardSettingsStore: ObservableObject {
         guard clipboardHistoryEnabled, !trimmed.isEmpty else { return }
         var updated = clipboardItems.filter { $0 != trimmed }
         updated.insert(trimmed, at: 0)
-        if updated.count > 20 {
-            updated = Array(updated.prefix(20))
+        if updated.count > 100 {
+            updated = Array(updated.prefix(100))
         }
         guard updated != clipboardItems else { return }
         clipboardItems = updated
+    }
+
+    public func recordEmojiUse(_ emoji: String) {
+        guard !emoji.isEmpty else { return }
+        var updated = recentEmojis.filter { $0 != emoji }
+        updated.insert(emoji, at: 0)
+        if updated.count > 24 {
+            updated = Array(updated.prefix(24))
+        }
+        guard updated != recentEmojis else { return }
+        recentEmojis = updated
     }
 
     public func resetAllPreferences() {
@@ -350,6 +436,15 @@ public final class GboardSettingsStore: ObservableObject {
         glideTypingEnabled = true
         showGestureTrail = true
         clipboardHistoryEnabled = true
+        clipboardRetentionHours = 24
+        aiWritingToolsEnabled = true
+        aiAllKeyboardsEnabled = true
+        advancedVoiceEnabled = true
+        roundedKeysEnabled = true
+        googleSansEnabled = true
+        undoButtonEnabled = true
+        frequentEmojisEnabled = false
+        writingToolsBackend = "cloud"
         notifyAppUpdatesAlert = true
         notifyBetaApkAlert = true
         notifyBetaFeatures = true

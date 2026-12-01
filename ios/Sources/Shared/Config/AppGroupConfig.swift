@@ -47,6 +47,18 @@ public enum PreferenceKeys {
     // Clipboard
     public static let clipboardHistoryEnabled = "pref_clipboard_history_enabled"
     public static let clipboardItems = "pref_clipboard_items_v1"
+    public static let clipboardRetentionHours = "pref_clipboard_retention_hours_v1"
+
+    // Pro AI & Board UI (Android Feature Parity)
+    public static let aiWritingToolsEnabled = "pref_ai_writing_tools_enabled_v1"
+    public static let aiAllKeyboardsEnabled = "pref_ai_all_keyboards_enabled_v1"
+    public static let advancedVoiceEnabled = "pref_advanced_voice_enabled_v1"
+    public static let roundedKeysEnabled = "pref_rounded_keys_enabled_v1"
+    public static let googleSansEnabled = "pref_google_sans_enabled_v1"
+    public static let undoButtonEnabled = "pref_undo_button_enabled_v1"
+    public static let frequentEmojisEnabled = "pref_frequent_emojis_enabled_v1"
+    public static let recentEmojis = "pref_recent_emojis_v1"
+    public static let writingToolsBackend = "pref_writing_tools_backend_v1"
 
     // Notifications (Android Beta 3 parity)
     public static let notifyAppUpdates = "notify_app_updates_enabled"

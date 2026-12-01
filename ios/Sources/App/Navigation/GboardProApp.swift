@@ -139,7 +139,7 @@ struct RootSettingsView: View {
 
                             SettingsNavRow(
                                 title: "Voice typing",
-                                summary: "System & iOS Dictation tools",
+                                summary: "Gemini Rambler voice dictation & AI Writing Tools",
                                 icon: "mic",
                                 palette: palette
                             ) { path.append(.voiceTyping) }

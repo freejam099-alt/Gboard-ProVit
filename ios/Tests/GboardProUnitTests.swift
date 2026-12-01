@@ -78,6 +78,29 @@ final class GboardProUnitTests: XCTestCase {
 
         let concise = GeminiRamblerEngine.transform("I just wanted to say that basically we are ready", style: .concise)
         XCTAssertFalse(concise.lowercased().contains("basically"))
+
+        let corrected = GeminiRamblerEngine.processVoiceTranscript("let's meet at 4, actually make it 5")
+        XCTAssertTrue(corrected.contains("5"))
+        XCTAssertFalse(corrected.contains("4"))
+
+        let cmd = GeminiRamblerEngine.resolveVoiceAction("replace Monday with Tuesday", existingContext: "See you on Monday")
+        XCTAssertEqual(cmd, .replaceDocument("See you on Tuesday"))
+        XCTAssertEqual(GeminiRamblerEngine.resolveVoiceAction("undo", existingContext: "Hello"), .undoLast)
+    }
+
+    func testAndroidParityProSettingsAndRecentEmojis() {
+        let suiteName = "test.pro.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let store = GboardSettingsStore(defaults: defaults, useKeychainBridge: false)
+        XCTAssertTrue(store.aiWritingToolsEnabled)
+        XCTAssertTrue(store.roundedKeysEnabled)
+        XCTAssertTrue(store.googleSansEnabled)
+        XCTAssertTrue(store.undoButtonEnabled)
+        XCTAssertEqual(store.clipboardRetentionHours, 24)
+        store.recordEmojiUse("🔥")
+        store.recordEmojiUse("🚀")
+        XCTAssertEqual(store.recentEmojis.first, "🚀")
+        defaults.removePersistentDomain(forName: suiteName)
     }
 
     func testPendingRamblerTextSaveAndConsume() {

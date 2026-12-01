@@ -8,6 +8,10 @@ struct RamblerDictationSheet: View {
     var autoStart: Bool = true
     var onInsert: ((String) -> Void)? = nil
 
+    private var hasCloudKey: Bool {
+        !KeychainSharedBridge.loadGeminiApiKey().isEmpty && store.writingToolsBackend == "cloud"
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -42,17 +46,30 @@ struct RamblerDictationSheet: View {
                                 .font(.system(size: 22, weight: .bold))
                                 .foregroundColor(palette.textPrimary)
 
+                            HStack(spacing: 6) {
+                                Text(hasCloudKey ? "Gemini Cloud AI Active" : "On-Device Rambler Engine")
+                                    .font(.system(size: 11.5, weight: .bold))
+                                    .foregroundColor(palette.onAccentContainer)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 4)
+                                    .background(Capsule().fill(palette.accentContainer))
+                                if recognizer.isProcessingAI {
+                                    ProgressView().scaleEffect(0.8)
+                                }
+                            }
+
                             Text(recognizer.statusMessage)
                                 .font(.system(size: 13.5))
                                 .foregroundColor(palette.textSecondary)
                                 .multilineTextAlignment(.center)
+                                .padding(.horizontal, 20)
                         }
                         .padding(.top, 8)
 
                         // Live transcript preview + AI writing polish
                         SettingsCardGroup(palette: palette, title: "GEMINI RAMBLER OUTPUT") {
                             VStack(alignment: .leading, spacing: 12) {
-                                TextField("Spoken text appears here (or type to test AI tidy-up)...", text: $recognizer.cleanedTranscript, axis: .vertical)
+                                TextField("Spoken text appears here (or type to test AI Writing Tools)...", text: $recognizer.cleanedTranscript, axis: .vertical)
                                     .lineLimit(3...7)
                                     .font(.system(size: 16))
                                     .foregroundColor(palette.textPrimary)
@@ -61,9 +78,22 @@ struct RamblerDictationSheet: View {
 
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 8) {
+                                        if recognizer.canUndo && store.undoButtonEnabled {
+                                            Button {
+                                                recognizer.undoLastEdit()
+                                            } label: {
+                                                Text("↶ Undo")
+                                                    .font(.system(size: 13, weight: .bold))
+                                                    .foregroundColor(palette.ctaForeground)
+                                                    .padding(.horizontal, 12)
+                                                    .padding(.vertical, 7)
+                                                    .background(Capsule().fill(palette.accent))
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
                                         ForEach(WritingToolStyle.allCases) { style in
                                             Button {
-                                                recognizer.applyStyle(style)
+                                                recognizer.applyStyle(style, backend: store.writingToolsBackend)
                                             } label: {
                                                 Text(style.shortBadge)
                                                     .font(.system(size: 13, weight: .semibold))
@@ -86,9 +116,11 @@ struct RamblerDictationSheet: View {
                             VStack(alignment: .leading, spacing: 12) {
                                 featureRow(icon: "sparkles", title: "Tidy up automatically", subtitle: "Removes pauses, 'ums', 'ahs', and stutters")
                                 Divider().opacity(0.25)
+                                featureRow(icon: "arrow.triangle.2.circlepath", title: "Mid-sentence correction", subtitle: "Say 'meet at 4, actually make it 5' and Rambler updates it")
+                                Divider().opacity(0.25)
                                 featureRow(icon: "pencil.and.outline", title: "Edit in your own words", subtitle: "Say 'make it sound friendly' or 'add happy emoji'")
                                 Divider().opacity(0.25)
-                                featureRow(icon: "globe", title: "Mix and match languages", subtitle: "Supports multilingual punctuation & smart tone")
+                                featureRow(icon: "globe", title: "Multilingual support", subtitle: "Matches your active keyboard language (\(LanguageCatalog.item(for: store.activeLanguageCode).displayName))")
                             }
                             .padding(14)
                         }
@@ -124,6 +156,7 @@ struct RamblerDictationSheet: View {
                 }
             }
             .onAppear {
+                recognizer.configureLocale(store.activeLanguageCode)
                 if autoStart && !recognizer.isListening {
                     recognizer.requestPermissionsAndStart()
                 }
