@@ -114,7 +114,7 @@ jobs:
           cd ../ios
           xcodebuild build \
             -project GboardProiOS.xcodeproj \
-            -target GboardProKeyboard \
+            -scheme GboardProApp \
             -configuration Release \
             -sdk iphoneos \
             -destination "generic/platform=iOS" \
