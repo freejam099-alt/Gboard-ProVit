@@ -1,0 +1,27 @@
+name: gboard_pro_flutter
+description: "Gboard Pro v2.2.1 (Beta 3) — Flutter & Dart iOS/iPadOS Rebuild with Gemini Rambler, AI Writing Tools, Material 3 & 3D Liquid Glass UI."
+publish_to: 'none'
+version: 2.2.1+176071777
+
+environment:
+  sdk: ^3.13.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/icon_default.png
+    - assets/images/icon_purple.png
+    - assets/images/icon_slate.png
+    - assets/images/icon_forest_green.png
+    - assets/images/icon_navy_blue.png
+    - assets/images/gboard_pro_liquid.png

@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "ios/**"
+      - "flutter_app/**"
       - ".github/workflows/ios-build-and-test.yml"
 
 jobs:
@@ -14,10 +15,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Run Flutter Analyze & Dart Tests
+        working-directory: flutter_app
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Generate Xcode Project
+      - name: Generate Xcode Project (Keyboard Extension & Native Tests)
         working-directory: ios
         run: xcodegen generate
 
@@ -51,9 +65,13 @@ jobs:
           echo "Selected iPad: $IPAD_NAME ($IPAD_ID)"
           echo "iphone_id=$IPHONE_ID" >> $GITHUB_OUTPUT
           echo "ipad_id=$IPAD_ID" >> $GITHUB_OUTPUT
-          xcodebuild -showdestinations -project GboardProiOS.xcodeproj -scheme GboardProApp || true
 
-      - name: Run Unit & UI Tests on Virtual iPhone
+      - name: Build & Verify Flutter iOS App for Simulator + Package Check
+        working-directory: flutter_app
+        run: |
+          flutter build ios --simulator --no-codesign
+
+      - name: Run Native Keyboard & Bridge Tests on Virtual iPhone
         working-directory: ios
         run: |
           xcrun simctl boot "${{ steps.sims.outputs.iphone_id }}" || true
@@ -64,8 +82,6 @@ jobs:
             -destination "platform=iOS Simulator,id=${{ steps.sims.outputs.iphone_id }}" \
             -derivedDataPath ../build_sim \
             CODE_SIGN_IDENTITY="-"
-          plutil -p ../build_sim/Build/Products/Debug-iphonesimulator/GboardProApp.app/PlugIns/GboardProKeyboard.appex/Info.plist || true
-          xcrun simctl install "${{ steps.sims.outputs.iphone_id }}" ../build_sim/Build/Products/Debug-iphonesimulator/GboardProApp.app || true
           xcodebuild test-without-building \
             -project GboardProiOS.xcodeproj \
             -scheme GboardProApp \
@@ -76,7 +92,7 @@ jobs:
             CODE_SIGN_IDENTITY="-"
           xcrun simctl shutdown "${{ steps.sims.outputs.iphone_id }}" || true
 
-      - name: Build & UI Test on Virtual iPad
+      - name: Run Native Keyboard & Bridge Tests on Virtual iPad
         working-directory: ios
         run: |
           xcrun simctl boot "${{ steps.sims.outputs.ipad_id }}" || true
@@ -91,21 +107,28 @@ jobs:
             CODE_SIGN_IDENTITY="-"
           xcrun simctl shutdown "${{ steps.sims.outputs.ipad_id }}" || true
 
-      - name: Package Unsigned Universal IPA (iPhone + iPad)
-        working-directory: ios
+      - name: Build Flutter Release App + Swift Keyboard Extension & Package Universal IPA
         run: |
+          cd flutter_app
+          flutter build ios --release --no-codesign
+          cd ../ios
           xcodebuild build \
             -project GboardProiOS.xcodeproj \
-            -scheme GboardProApp \
+            -target GboardProKeyboard \
             -configuration Release \
             -sdk iphoneos \
             -destination "generic/platform=iOS" \
             -derivedDataPath ../build_ios \
             ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO
-          mkdir -p ../output/Payload
-          cp -R "../build_ios/Build/Products/Release-iphoneos/GboardProApp.app" ../output/Payload/
-          cd ../output && zip -r Gboard_Pro_iOS_Unsigned.ipa Payload && rm -rf Payload
+          cd ..
+          rm -rf output/Payload
+          mkdir -p output/Payload/GboardProApp.app/PlugIns
+          cp -R flutter_app/build/ios/iphoneos/Runner.app/. output/Payload/GboardProApp.app/
+          cp -R build_ios/Build/Products/Release-iphoneos/GboardProKeyboard.appex output/Payload/GboardProApp.app/PlugIns/
+          plutil -p output/Payload/GboardProApp.app/Info.plist
+          plutil -p output/Payload/GboardProApp.app/PlugIns/GboardProKeyboard.appex/Info.plist
+          cd output && zip -r Gboard_Pro_iOS_Unsigned.ipa Payload && rm -rf Payload
 
       - name: Upload Unsigned IPA & Virtual Device Test Results
         if: always()
