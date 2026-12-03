@@ -37,7 +37,15 @@ jobs:
       - name: Run Unit Tests & Wiring Verification
         run: |
           cd pixelboard-patches
-          ./gradlew test --info
+          set +e
+          ./gradlew test --console=plain > "$RUNNER_TEMP/gradle-test.log" 2>&1
+          rc=$?
+          if [ $rc -ne 0 ]; then
+            SUMMARY=$(grep -nE "FAILED|What went wrong|Could not|error:|e: |Exception|401|403|Unauthorized|Forbidden|not found|> Task .* FAILED" "$RUNNER_TEMP/gradle-test.log" | head -40 | cut -c1-300 | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Gradle test failure summary::${SUMMARY}"
+            tail -n 40 "$RUNNER_TEMP/gradle-test.log" | cut -c1-300 | sed ':a;N;$!ba;s/\n/%0A/g' | xargs -0 -I{} echo "::error title=Gradle tail::{}"
+          fi
+          exit $rc
 
       - name: Build Android Patch Bundle (.mpp)
         run: |
