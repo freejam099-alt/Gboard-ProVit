@@ -12,6 +12,7 @@ import android.content.SharedPreferences;
 import android.os.Build;
 import android.preference.PreferenceManager;
 import com.akshaykadam.pixelboard.extension.R;
+import com.akshaykadam.pixelboard.extension.keyboard.GboardKeyShape;
 import com.akshaykadam.pixelboard.extension.advancedvoice.GboardAdvancedVoiceSettings;
 import com.akshaykadam.pixelboard.extension.writingtools.GboardAiWritingToolsDeviceSupport;
 import com.akshaykadam.pixelboard.extension.writingtools.GboardAiWritingToolsSettings;
@@ -211,6 +212,48 @@ public final class GboardAdvancedSettingsFeature implements GboardPatchesSetting
                 GboardSettingsText.get(ctx, R.string.gboard_patches_section_features),
                 rows));
 
+        // Shapes: key corner curvature presets (Liquid Glass UI keycaps).
+        GboardKeyShape.Preset currentShape = GboardKeyShapeSettings.shape(ctx);
+        List<GboardPatchesSettingsContract.Row> shapeRows = new ArrayList<>();
+        for (GboardKeyShape.Preset preset : GboardKeyShape.Preset.values()) {
+            final GboardKeyShape.Preset target = preset;
+            shapeRows.add(new GboardPatchesSettingsContract.RadioRow(
+                    preset.title,
+                    shapeSummary(preset),
+                    true,
+                    preset == currentShape,
+                    () -> {
+                        GboardKeyShapeSettings.writeShape(ctx, target);
+                        if (host != null) {
+                            GboardPatchesSettingsContract.refresh(host);
+                        }
+                    }));
+        }
+        sections.add(new GboardPatchesSettingsContract.Section(
+                "KEY SHAPES (Liquid Glass UI)",
+                shapeRows));
+
+        // Dummy liquid glass effect (translucent body + specular sheen, no real blur).
+        GboardKeyShape.GlassLevel currentGlass = GboardKeyShapeSettings.glass(ctx);
+        List<GboardPatchesSettingsContract.Row> glassRows = new ArrayList<>();
+        for (GboardKeyShape.GlassLevel level : GboardKeyShape.GlassLevel.values()) {
+            final GboardKeyShape.GlassLevel target = level;
+            glassRows.add(new GboardPatchesSettingsContract.RadioRow(
+                    level.title,
+                    glassSummary(level),
+                    true,
+                    level == currentGlass,
+                    () -> {
+                        GboardKeyShapeSettings.writeGlass(ctx, target);
+                        if (host != null) {
+                            GboardPatchesSettingsContract.refresh(host);
+                        }
+                    }));
+        }
+        sections.add(new GboardPatchesSettingsContract.Section(
+                "GLASS EFFECT (visual only)",
+                glassRows));
+
         if (GboardAiWritingToolsDeviceSupport.isSupportedDevice()) {
             String backendType = writingPrefs != null
                     ? GboardAiWritingToolsSettings.readBackendType(writingPrefs)
@@ -277,6 +320,32 @@ public final class GboardAdvancedSettingsFeature implements GboardPatchesSetting
                 sections,
                 GboardPatchesSettingsContract.RefreshPolicy.none(),
                 GboardPatchesSettingsContract.PanelStyle.FLAT);
+    }
+
+    private static String shapeSummary(GboardKeyShape.Preset preset) {
+        switch (preset) {
+            case IOS:
+                return "Flat rounded rectangles like the iOS keyboard (corner ~13.5% of key height).";
+            case ROUNDED:
+                return "Softer corners (~22% of key height).";
+            case SQUARE:
+                return "Almost square keycaps (~4.5% of key height).";
+            case EXPRESSIVE:
+            default:
+                return "Current Gboard Pro pill-shaped keys.";
+        }
+    }
+
+    private static String glassSummary(GboardKeyShape.GlassLevel level) {
+        switch (level) {
+            case SUBTLE:
+                return "Diagonal specular streak and bright top edge on every key.";
+            case FROSTED:
+                return "Translucent key body plus a stronger sheen. Cosmetic only, no real blur.";
+            case OFF:
+            default:
+                return "No extra glass shading.";
+        }
     }
 
     private static void syncFrequentEmojiPrefToGboard(Context ctx, boolean enabled) {

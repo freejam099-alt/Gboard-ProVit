@@ -31,6 +31,7 @@ import android.view.ViewTreeObserver;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import com.akshaykadam.pixelboard.extension.settings.GboardKeyShapeSettings;
 import com.akshaykadam.pixelboard.extension.settings.GboardM3Helper;
 
 import java.util.ArrayList;
@@ -886,7 +887,10 @@ public final class GboardKeyboardLiquidGlassRuntime {
             targetHost = keyView;
         }
 
-        String keyTag = "keycap_" + isFunctional + "_" + isSpace + "_" + sampledTheme + "_" + paletteTag(palette);
+        // Shape and glass ids are part of the tag so a settings change swaps the drawable
+        // (setBackground invalidates the key; a parent invalidate alone would keep stale display lists).
+        String keyTag = "keycap_" + isFunctional + "_" + isSpace + "_" + sampledTheme + "_" + paletteTag(palette)
+                + "_" + GboardKeyShapeSettings.shape(ctx).id + "_" + GboardKeyShapeSettings.glass(ctx).id;
         saveOriginalBackgroundOnce(targetHost);
         clearCompetingBackgrounds(keyView, targetHost);
         if (!(targetHost.getBackground() instanceof LiquidGlassKeycapDrawable existing)
@@ -1761,6 +1765,8 @@ public final class GboardKeyboardLiquidGlassRuntime {
         private final RectF rect = new RectF();
         private final RectF shadowRect = new RectF();
         private final RectF highlightRect = new RectF();
+        private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path sheenPath = new Path();
         private boolean pressed;
 
         LiquidGlassKeycapDrawable(Context ctx, GboardM3Helper.Palette palette,
@@ -1802,9 +1808,11 @@ public final class GboardKeyboardLiquidGlassRuntime {
             rect.set(b.left + insetX, b.top + insetTop, b.right - insetX, b.bottom - insetBot);
             if (rect.width() <= 4f || rect.height() <= 4f) return;
 
-            float radius = (isFunctional || isSpace)
-                    ? (Math.min(rect.width(), rect.height()) * 0.50f)
-                    : (Math.min(rect.width(), rect.height()) * 0.43f);
+            // Shapes: preset-driven corner radius (see GboardKeyShape for the measured iOS maths).
+            GboardKeyShape.Preset shape = GboardKeyShapeSettings.shape(ctx);
+            GboardKeyShape.GlassLevel glass = GboardKeyShapeSettings.glass(ctx);
+            float radius = GboardKeyShape.radius(shape, isFunctional || isSpace,
+                    rect.width(), rect.height());
 
             if (!palette.isAmoled) {
                 int baseShadow = palette.isNight ? 0x2A000000 : 0x0F1A2040;
@@ -1847,6 +1855,13 @@ public final class GboardKeyboardLiquidGlassRuntime {
                         GboardM3Helper.blendColor(bodyColors[2], palette.accent, 0.18f)
                 };
             }
+            if (glass.bodyAlpha < 1f) {
+                bodyColors = new int[]{
+                        GboardKeyShape.scaleAlpha(bodyColors[0], glass.bodyAlpha),
+                        GboardKeyShape.scaleAlpha(bodyColors[1], glass.bodyAlpha),
+                        GboardKeyShape.scaleAlpha(bodyColors[2], glass.bodyAlpha)
+                };
+            }
             fillPaint.setShader(new LinearGradient(
                     rect.left, rect.top, rect.left, rect.bottom,
                     bodyColors, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
@@ -1874,6 +1889,29 @@ public final class GboardKeyboardLiquidGlassRuntime {
             shadowRect.set(rect.left + strokeW * 0.5f, rect.top + strokeW * 0.5f,
                     rect.right - strokeW * 0.5f, rect.bottom - strokeW * 0.5f);
             canvas.drawRoundRect(shadowRect, radius, radius, rimPaint);
+
+            if (glass.sheen > 0f) {
+                // Dummy liquid glass: no blur or refraction, just a diagonal specular
+                // streak and a bright top edge clipped to the key shape.
+                int save = canvas.save();
+                sheenPath.reset();
+                sheenPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
+                canvas.clipPath(sheenPath);
+                int streak = GboardKeyShape.scaleAlpha(palette.isNight ? 0x34FFFFFF : 0x96FFFFFF, glass.sheen);
+                sheenPaint.setShader(new LinearGradient(
+                        rect.left, rect.top,
+                        rect.left + rect.width() * 0.55f, rect.top + rect.height() * 0.85f,
+                        new int[]{0x00FFFFFF, streak, 0x00FFFFFF},
+                        new float[]{0.12f, 0.34f, 0.56f}, Shader.TileMode.CLAMP));
+                canvas.drawRect(rect, sheenPaint);
+                int edge = GboardKeyShape.scaleAlpha(palette.isNight ? 0x70FFFFFF : 0xE0FFFFFF, glass.sheen);
+                sheenPaint.setShader(new LinearGradient(
+                        rect.left, 0f, rect.right, 0f,
+                        new int[]{0x00FFFFFF, edge, 0x00FFFFFF},
+                        new float[]{0.08f, 0.5f, 0.92f}, Shader.TileMode.CLAMP));
+                canvas.drawRect(rect.left, rect.top, rect.right, rect.top + 1.3f * d, sheenPaint);
+                canvas.restoreToCount(save);
+            }
         }
 
         @Override public void setAlpha(int alpha) {}
